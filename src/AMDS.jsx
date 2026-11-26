@@ -1,7 +1,17 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import { useLocation, useNavigate } from "react-router-dom";
+import {
+  readFlightPlan,
+  clearFlightPlan,
+  totalDays,
+  stateAt,
+  comparePlanToTimeline,
+  phaseLogLine,
+} from "./flight/flightPlan.mjs";
+import { PHASE_SEQUENCE } from "./flight/phases.mjs";
+import FlightDeck from "./components/FlightDeck";
 import "./AMDS.css";
 
 // ── Load Rust WASM module ──
@@ -64,18 +74,20 @@ const ASTEROIDS = [
   },
 ];
 
+const pct = (v, of) =>
+  !of || v == null ? 0 : Math.max(0, Math.min(100, Math.round((v / of) * 100)));
+
+const fpTons = (v) =>
+  v == null
+    ? "n/a"
+    : (Math.abs(v) >= 100 ? Math.round(v).toLocaleString("en-US") : Math.round(v * 10) / 10) +
+      " t";
+
 const pgmColor = (s) => (s >= 70 ? "#63b3ed" : s >= 40 ? "#c8a96e" : "#8892a4");
 
-const PHASE_COLORS = {
-  STANDBY: "#8892a4",
-  TRANSIT: "#c8a96e",
-  APPROACH: "#f6ad55",
-  ANCHORING: "#fc8181",
-  DRILLING: "#68d391",
-  EXTRACTING: "#63b3ed",
-  RETURNING: "#fc8181",
-  COMPLETE: "#63b3ed",
-};
+// Phase colors live in src/flight/phases.mjs, shared with the flight plan deck
+// so the strip in the deck and the badge up here cannot disagree.
+const PHASE_COLORS = PHASE_SEQUENCE;
 
 // Manual mode steps in order
 const MANUAL_STEPS = [
@@ -158,6 +170,17 @@ export default function AMDS() {
   const [log, setLog] = useState([
     { t: "00:00", msg: "System nominal. Awaiting launch." },
   ]);
+
+  // ── Flight plan handed over by Mission Control ──
+  // When a plan is present the simulator plays it instead of taking launch
+  // commands, and every number on the screen comes from that plan rather than
+  // from the kg scale MissionState the manual modes use.
+  const [flight, setFlight] = useState(null);
+  const [flightDay, setFlightDay] = useState(0);
+  const [flightPlaying, setFlightPlaying] = useState(false);
+  const [flightSpeed, setFlightSpeed] = useState(10);
+  const [targetDetails, setTargetDetails] = useState(null);
+  const flightPhaseRef = useRef(null);
 
   const addLog = useCallback((msg) => {
     setLog((prev) => {
@@ -515,6 +538,164 @@ export default function AMDS() {
     ship.position.copy(worldPos);
   }, []);
 
+  // ── FLIGHT PLAN playback ──
+  // A plan from Mission Control plays as a clock over the timeline the engine
+  // produced. Nothing here recomputes the mission: the day is the only input
+  // and every figure is read out of the frames.
+
+  useEffect(() => {
+    const handover = readFlightPlan(window.sessionStorage);
+    if (!handover) return;
+    setFlight(handover);
+    setFlightDay(0);
+    setFlightPlaying(true);
+    setMissionActive(true);
+    setLog([{ t: "00:00", msg: "Flight plan received from Mission Control." }]);
+  }, []);
+
+  const flightTotal = useMemo(
+    () => (flight ? totalDays(flight.frames) : 0),
+    [flight],
+  );
+
+  const flightState = useMemo(
+    () => (flight ? stateAt(flight.frames, flightDay) : null),
+    [flight, flightDay],
+  );
+
+  const comparison = useMemo(
+    () => (flight ? comparePlanToTimeline(flight.plan, flight.sim) : null),
+    [flight],
+  );
+
+  const flightPhase = flightState?.phase ?? null;
+  const flightProgress = flightState?.phase_progress ?? 0;
+  const flightIndex = flightState?.index ?? -1;
+  const flightAttached = flightState?.attached ?? false;
+  const flightDone = flightState?.done ?? false;
+
+  // The clock.
+  useEffect(() => {
+    if (!flight || !flightPlaying) return;
+    const stepMs = 100;
+    const id = setInterval(() => {
+      setFlightDay((d) => Math.min(d + (flightSpeed * stepMs) / 1000, flightTotal));
+    }, stepMs);
+    return () => clearInterval(id);
+  }, [flight, flightPlaying, flightSpeed, flightTotal]);
+
+  // Reaching the end stops the clock rather than spinning on the last day.
+  useEffect(() => {
+    if (flightDone && flightPlaying) setFlightPlaying(false);
+  }, [flightDone, flightPlaying]);
+
+  // A phase change is the only thing that writes to the log or moves the ship
+  // between the scene and the asteroid.
+  useEffect(() => {
+    if (!flight || !flightPhase) return;
+    if (flightPhaseRef.current === flightPhase) return;
+    flightPhaseRef.current = flightPhase;
+    setMissionPhase(flightPhase);
+    addLog(phaseLogLine(flight.frames[flightIndex]));
+
+    const ship = shipRef.current;
+    const thruster = ship?.userData?.thruster;
+    if (thruster) {
+      thruster.material.emissiveIntensity =
+        flightPhase === "TRANSIT" || flightPhase === "RETURNING"
+          ? 2.0
+          : flightPhase === "APPROACH"
+            ? 0.8
+            : 0;
+    }
+    if (particlesRef.current) {
+      particlesRef.current.material.opacity =
+        flightPhase === "DRILLING" || flightPhase === "EXTRACTING" ? 0.8 : 0;
+    }
+    if (flightAttached) attachShip();
+    else detachShip();
+  }, [
+    flight,
+    flightPhase,
+    flightIndex,
+    flightAttached,
+    addLog,
+    attachShip,
+    detachShip,
+  ]);
+
+  // Where the ship sits on the way out and on the way home. While it is docked
+  // to the rock its position belongs to the asteroid, so this leaves it alone.
+  useEffect(() => {
+    if (!flight || !flightPhase || flightAttached) return;
+    const ship = shipRef.current;
+    if (!ship) return;
+    const away =
+      flightPhase === "TRANSIT"
+        ? flightProgress
+        : flightPhase === "RETURNING"
+          ? 1 - flightProgress
+          : flightPhase === "STANDBY" || flightPhase === "COMPLETE"
+            ? 0
+            : 1;
+    ship.position.z = 4 - away * 2.5;
+    ship.position.y = 0.5 + Math.sin(away * Math.PI) * 0.3;
+  }, [flight, flightPhase, flightProgress, flightAttached]);
+
+  // The target profile, read from the engine rather than from the five objects
+  // hardcoded at the top of this file.
+  useEffect(() => {
+    if (!flight || !wasmReady || !wasmRef.current?.call_tool) return;
+    const id = flight.plan?.target?.asteroid_id ?? flight.sim?.asteroid_id;
+    if (!id) return;
+    try {
+      const out = JSON.parse(
+        wasmRef.current.call_tool(
+          "get_asteroid_details",
+          JSON.stringify({ asteroid_id: id }),
+        ),
+      );
+      if (!out.error) setTargetDetails(out);
+    } catch (e) {
+      console.error("target details failed:", e);
+    }
+  }, [flight, wasmReady]);
+
+  const exitFlight = useCallback(() => {
+    clearFlightPlan(window.sessionStorage);
+    setFlight(null);
+    setFlightPlaying(false);
+    setFlightDay(0);
+    setTargetDetails(null);
+    flightPhaseRef.current = null;
+    setMissionActive(false);
+    setMissionPhase("STANDBY");
+    setLog([{ t: "00:00", msg: "Flight plan cleared. Simulator back on manual." }]);
+    if (shipRef.current && sceneRef.current) {
+      sceneRef.current.add(shipRef.current);
+      shipRef.current.position.set(0, 0.5, 4);
+      shipRef.current.rotation.set(0, 0, 0);
+    }
+    if (shipRef.current?.userData?.thruster)
+      shipRef.current.userData.thruster.material.emissiveIntensity = 0;
+    if (particlesRef.current) particlesRef.current.material.opacity = 0;
+  }, []);
+
+  const restartFlight = useCallback(() => {
+    setFlightDay(0);
+    setFlightPlaying(true);
+    setLog([{ t: "00:00", msg: "Replaying the flight plan from day zero." }]);
+  }, []);
+
+  // Dragging the scrubber must not re-log a phase it is already in, so the
+  // playhead moves and the phase effect decides for itself whether anything
+  // changed. Scrubbing backwards out of a phase is a change, so the ship
+  // detaches from the rock on its own.
+  const scrubFlight = useCallback((day) => {
+    setFlightPlaying(false);
+    setFlightDay(day);
+  }, []);
+
   // ── AUTO MODE mission ──
   const startMission = useCallback(() => {
     if (!wasmReady || !missionStateRef.current) return;
@@ -827,6 +1008,17 @@ export default function AMDS() {
   }, [shipConfig, selectedAsteroid]);
 
   const phaseColor = PHASE_COLORS[missionPhase] ?? "#8892a4";
+
+  // Flight plan readouts. In flight mode the gauges show the plan's tons and
+  // days, not the kg scale MissionState, because mixing the two would put two
+  // different missions on one screen.
+  const fpTotals = flight?.sim?.totals ?? {};
+  const fpOrePct = flightState
+    ? pct(flightState.cargo_tons, fpTotals.tons)
+    : 0;
+  const fpFuelPct = flightState
+    ? pct(flightState.propellant_tons, fpTotals.propellant_tons)
+    : 0;
   const fuelPct = Math.round((telemetry.fuel_kg / shipConfig.fuel_kg) * 100);
   const orePct = Math.round((telemetry.ore_kg / shipConfig.ore_capacity) * 100);
   const dvSufficient = telemetry.delta_v >= telemetry.transfer_dv;
@@ -863,6 +1055,7 @@ export default function AMDS() {
             {missionPhase}
           </div>
           {wasmReady && <div className="amds-wasm-badge">⚙ RUST WASM</div>}
+          {flight && <div className="amds-fp-badge">◎ FLIGHT PLAN</div>}
           {commDelay > 0 && (
             <div
               style={{
@@ -876,7 +1069,28 @@ export default function AMDS() {
           )}
         </div>
         <div className="amds-topbar-right">
-          {[
+          {(flight
+            ? [
+                {
+                  label: "Delta v",
+                  val: `${fpTotals.delta_v_km_s ?? "?"} km/s`,
+                  ok: true,
+                },
+                {
+                  label: "Propellant",
+                  val: fpTons(fpTotals.propellant_tons),
+                  ok: true,
+                },
+                {
+                  label: "Planned profit",
+                  val:
+                    fpTotals.profit_usd == null
+                      ? "n/a"
+                      : `$${Math.round(fpTotals.profit_usd).toLocaleString("en-US")}`,
+                  ok: (fpTotals.profit_usd ?? 0) > 0,
+                },
+              ]
+            : [
             {
               label: "Delta-V Budget",
               val: `${telemetry.delta_v.toFixed(0)} m/s`,
@@ -892,7 +1106,7 @@ export default function AMDS() {
               val: `${telemetry.mission_score}/100`,
               ok: telemetry.mission_score > 50,
             },
-          ].map(({ label, val, ok }) => (
+          ]).map(({ label, val, ok }) => (
             <div key={label} className="amds-stat">
               <div className="amds-stat-label">{label}</div>
               <div className={`amds-stat-val ${ok ? "ok" : "warn"}`}>{val}</div>
@@ -947,6 +1161,8 @@ export default function AMDS() {
             ))}
           </div>
 
+          {!flight && (
+            <>
           {/* Ship config */}
           <div className="amds-section" style={{ paddingBottom: "0.5rem" }}>
             <span className="amds-section-label">Ship Configuration</span>
@@ -1039,10 +1255,13 @@ export default function AMDS() {
             )}
           </div>
 
+            </>
+          )}
+
           {/* Mode toggle + launch */}
           <div className="amds-launch-area">
             {/* Mode toggle */}
-            {!missionActive && !isComplete && (
+            {!flight && !missionActive && !isComplete && (
               <div style={{ display: "flex", gap: 4, marginBottom: 8 }}>
                 {["Auto", "Manual"].map((m) => (
                   <button
@@ -1073,7 +1292,19 @@ export default function AMDS() {
               </div>
             )}
 
-            {isComplete ? (
+            {flight ? (
+              <div className="amds-fp-launch">
+                <div className="amds-fp-launch-note">
+                  The agent planned this one. Playback is on the right.
+                </div>
+                <button
+                  className="amds-btn amds-btn-reset"
+                  onClick={() => navigate("/mission-control")}
+                >
+                  Plan another mission
+                </button>
+              </div>
+            ) : isComplete ? (
               <button
                 className="amds-btn amds-btn-reset"
                 onClick={resetMission}
@@ -1191,7 +1422,24 @@ export default function AMDS() {
 
           <div className="amds-telemetry-overlay">
             <div className="amds-telemetry-title">Live Telemetry</div>
-            {[
+            {(flight && flightState
+              ? [
+                  {
+                    label: "Target",
+                    val:
+                      flight.sim?.name ??
+                      flight.plan?.target?.name ??
+                      flight.plan?.target?.asteroid_id ??
+                      "unknown",
+                  },
+                  {
+                    label: "Mission day",
+                    val: `${Math.round(flightState.day)} of ${Math.round(flightTotal)}`,
+                  },
+                  { label: "Phase", val: flightState.phase },
+                  { label: "Playback", val: `${flightSpeed}x` },
+                ]
+              : [
               { label: "Target", val: selectedAsteroid.name },
               {
                 label: "Distance",
@@ -1202,7 +1450,7 @@ export default function AMDS() {
                 val: `${Math.floor(telemetry.mission_time_s / 3600)}h ${Math.floor((telemetry.mission_time_s % 3600) / 60)}m`,
               },
               { label: "Signal", val: `${Math.round(systemStatus.signal)}%` },
-            ].map(({ label, val }) => (
+            ]).map(({ label, val }) => (
               <div key={label} className="amds-telemetry-row">
                 <span className="amds-telemetry-key">{label}</span>
                 <span className="amds-telemetry-val">{val}</span>
@@ -1211,7 +1459,22 @@ export default function AMDS() {
           </div>
 
           <div className="amds-bars-overlay">
-            {[
+            {(flight && flightState
+              ? [
+                  {
+                    label: "Propellant",
+                    pct: fpFuelPct,
+                    val: fpTons(flightState.propellant_tons),
+                    color: fpFuelPct > 30 ? "#68d391" : "#fc8181",
+                  },
+                  {
+                    label: "Ore",
+                    pct: fpOrePct,
+                    val: fpTons(flightState.cargo_tons),
+                    color: "#c8a96e",
+                  },
+                ]
+              : [
               {
                 label: "Fuel",
                 pct: fuelPct,
@@ -1224,7 +1487,7 @@ export default function AMDS() {
                 val: `${telemetry.ore_kg.toFixed(0)} kg`,
                 color: "#c8a96e",
               },
-            ].map(({ label, pct, val, color }) => (
+            ]).map(({ label, pct, val, color }) => (
               <div key={label} className="amds-bar-row">
                 <div className="amds-bar-header">
                   <span className="amds-bar-label">{label}</span>
@@ -1257,6 +1520,26 @@ export default function AMDS() {
 
         {/* RIGHT PANEL */}
         <div className="amds-right-panel">
+          {flight && flightState && (
+            <FlightDeck
+              flight={flight}
+              state={flightState}
+              playing={flightPlaying}
+              speed={flightSpeed}
+              comparison={comparison}
+              details={targetDetails}
+              onToggle={() =>
+                flightDone ? restartFlight() : setFlightPlaying((v) => !v)
+              }
+              onScrub={scrubFlight}
+              onSpeed={setFlightSpeed}
+              onRestart={restartFlight}
+              onExit={exitFlight}
+            />
+          )}
+
+          {!flight && (
+            <>
           {/* System status */}
           <div className="amds-section">
             <span className="amds-section-label">Systems Status</span>
@@ -1383,6 +1666,9 @@ export default function AMDS() {
               </div>
             ))}
           </div>
+
+            </>
+          )}
 
           {/* Mission log */}
           <div className="amds-log-section">

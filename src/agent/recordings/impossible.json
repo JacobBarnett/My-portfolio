@@ -1,0 +1,417 @@
+{
+ "goal": "Mine 10,000 tons with the fleet we have.",
+ "live": false,
+ "recorded_at": "2026-11-26T06:21:28.655Z",
+ "model": "scripted stand in",
+ "totals": {
+  "tool_calls": 7,
+  "turns": 5,
+  "input_tokens": 13800,
+  "output_tokens": 1440,
+  "cost_usd": 0.02922
+ },
+ "plan": {
+  "feasible": false,
+  "requested_tons": 10000,
+  "blocking_constraint": "cargo_capacity_tons",
+  "largest_hold_in_fleet_tons": 2000,
+  "second_constraint": "propellant_capacity_tons",
+  "closest_achievable": {
+   "asteroid_id": "101955",
+   "tonnage_tons": 800,
+   "profit_usd": 136318663,
+   "mission_days": 542.57
+  },
+  "sources": {
+   "requested_tons": "user_goal",
+   "largest_hold_in_fleet_tons": "list_ships",
+   "closest_achievable.tonnage_tons": "estimate_profit",
+   "closest_achievable.profit_usd": "estimate_profit",
+   "closest_achievable.mission_days": "estimate_profit"
+  }
+ },
+ "events": [
+  {
+   "type": "run_started",
+   "run_id": "8f9a4c75-8833-4a5f-9dcc-21b49466bddd",
+   "calls_limit": 24,
+   "at": 1795674088652
+  },
+  {
+   "type": "thinking",
+   "text": "That is a very large haul. Checking what the fleet can actually hold.",
+   "at": 1795674088652
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_1",
+   "name": "list_ships",
+   "input": {},
+   "at": 1795674088652
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_1",
+   "name": "list_ships",
+   "input": {},
+   "output": {
+    "note": "The ship catalog. Returned by the list_ships tool. The agent needs this to recover from a failed plan by choosing a different ship, so it is data rather than prose in a prompt.",
+    "ships": [
+     {
+      "capital_cost_usd": 120000000,
+      "cargo_capacity_tons": 8,
+      "class": "chemical survey",
+      "design_life_missions": 5,
+      "dry_mass_tons": 3,
+      "exhaust_velocity_m_s": 3400,
+      "extraction_rate_kg_s": 0.2,
+      "id": "prospector-1",
+      "name": "Prospector 1",
+      "notes": "Cheap and quick to reach a target, but the hold is tiny. Good for sampling, not for revenue.",
+      "propellant_capacity_tons": 12,
+      "transfer_time_multiplier": 1
+     },
+     {
+      "capital_cost_usd": 900000000,
+      "cargo_capacity_tons": 600,
+      "class": "chemical freighter",
+      "design_life_missions": 10,
+      "dry_mass_tons": 28,
+      "exhaust_velocity_m_s": 3400,
+      "extraction_rate_kg_s": 0.8,
+      "id": "hauler-7",
+      "name": "Hauler 7",
+      "notes": "Large hold, but a chemical stage pays the rocket equation in full on the way home with the ore aboard. Expect it to run out of propellant on anything but the easiest targets.",
+      "propellant_capacity_tons": 220,
+      "transfer_time_multiplier": 1
+     },
+     {
+      "capital_cost_usd": 820000000,
+      "cargo_capacity_tons": 2000,
+      "class": "electric freighter",
+      "design_life_missions": 12,
+      "dry_mass_tons": 18,
+      "exhaust_velocity_m_s": 30000,
+      "extraction_rate_kg_s": 0.8,
+      "id": "ion-drifter",
+      "name": "Ion Drifter",
+      "notes": "An exhaust velocity nine times higher turns the return leg from impossible into cheap. The price is thrust, so every transfer takes about half again as long.",
+      "propellant_capacity_tons": 120,
+      "transfer_time_multiplier": 1.5
+     }
+    ]
+   },
+   "ms": 0,
+   "error": null,
+   "at": 1795674088652
+  },
+  {
+   "type": "thinking",
+   "text": "The largest hold in the fleet is ion-drifter. Testing the ask against it.",
+   "at": 1795674088652
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_2",
+   "name": "check_ship",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "target_tons": 10000
+   },
+   "at": 1795674088652
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_2",
+   "name": "check_ship",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "target_tons": 10000
+   },
+   "output": {
+    "asteroid_id": "101955",
+    "binding_constraint": "cargo_capacity_tons",
+    "checks": {
+     "cargo": {
+      "capacity_tons": 2000,
+      "needed_tons": 10000,
+      "ok": false
+     },
+     "propellant": {
+      "capacity_tons": 120,
+      "needed_tons": 1394.13,
+      "ok": false
+     }
+    },
+    "feasible": false,
+    "profit_usd_if_flown": null,
+    "ship_id": "ion-drifter",
+    "target_tons": 10000
+   },
+   "ms": 1,
+   "error": null,
+   "at": 1795674088653
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_3",
+   "name": "estimate_mining",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "target_tons": 10000
+   },
+   "at": 1795674088653
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_3",
+   "name": "estimate_mining",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "target_tons": 10000
+   },
+   "output": {
+    "capacity_tons": 2000,
+    "error": "cargo_capacity_exceeded",
+    "hint": "Pick a ship with a bigger hold or lower the tonnage target.",
+    "requested_tons": 10000,
+    "ship_id": "ion-drifter"
+   },
+   "ms": 0,
+   "error": "cargo_capacity_exceeded",
+   "at": 1795674088653
+  },
+  {
+   "type": "thinking",
+   "text": "Confirmed as a hard limit, not a tuning problem. Trying the largest hold in the fleet.",
+   "at": 1795674088653
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_4",
+   "name": "calculate_transfer",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "payload_tons": 2000
+   },
+   "at": 1795674088653
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_4",
+   "name": "calculate_transfer",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "payload_tons": 2000
+   },
+   "output": {
+    "asteroid_id": "101955",
+    "available_tons": 120,
+    "delta_v_km_s": 6.995,
+    "error": "insufficient_propellant",
+    "exhaust_velocity_m_s": 30000,
+    "hint": "The return leg carries the ore, so propellant grows fast with tonnage and delta v. Try a lower tonnage, a closer target with a smaller delta v, or a ship with a higher exhaust velocity.",
+    "needed_tons": 282.61,
+    "ship_id": "ion-drifter"
+   },
+   "ms": 1,
+   "error": "insufficient_propellant",
+   "at": 1795674088654
+  },
+  {
+   "type": "thinking",
+   "text": "The hold fits it but the propellant does not. Stepping the haul down to something it can bring home.",
+   "at": 1795674088654
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_5",
+   "name": "check_ship",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "target_tons": 800
+   },
+   "at": 1795674088654
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_5",
+   "name": "check_ship",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "target_tons": 800
+   },
+   "output": {
+    "asteroid_id": "101955",
+    "binding_constraint": "none",
+    "checks": {
+     "cargo": {
+      "capacity_tons": 2000,
+      "needed_tons": 800,
+      "ok": true
+     },
+     "propellant": {
+      "capacity_tons": 120,
+      "needed_tons": 115.88,
+      "ok": true
+     }
+    },
+    "feasible": true,
+    "profit_usd_if_flown": 136318663,
+    "ship_id": "ion-drifter",
+    "target_tons": 800
+   },
+   "ms": 0,
+   "error": null,
+   "at": 1795674088654
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_6",
+   "name": "calculate_transfer",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "payload_tons": 800
+   },
+   "at": 1795674088654
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_6",
+   "name": "calculate_transfer",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "payload_tons": 800
+   },
+   "output": {
+    "asteroid_id": "101955",
+    "delta_v_km_s": 6.995,
+    "delta_v_per_leg_km_s": 3.5,
+    "delta_v_source": "JPL NHATS",
+    "feasible": true,
+    "launch_window": {
+     "note": "The dataset is a trajectory catalogue, not an ephemeris, so this is the duration class of the published solution rather than a dated window.",
+     "round_trip_days_published": 362
+    },
+    "mission_days": 542.57,
+    "payload_tons": 800,
+    "propellant_margin_tons": 4.12,
+    "propellant_outbound_tons": 14.73,
+    "propellant_return_tons": 101.15,
+    "propellant_tons": 115.88,
+    "ship_id": "ion-drifter",
+    "travel_days": 265.5,
+    "wet_mass_at_launch_tons": 133.88
+   },
+   "ms": 0,
+   "error": null,
+   "at": 1795674088654
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_7",
+   "name": "estimate_profit",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "tons": 800
+   },
+   "at": 1795674088654
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_7",
+   "name": "estimate_profit",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "tons": 800
+   },
+   "output": {
+    "asteroid_id": "101955",
+    "cost_breakdown_usd": {
+     "operations": 54257407,
+     "propellant": 579396,
+     "ship_amortization": 68333333
+    },
+    "cost_usd": 123170137,
+    "mission_days": 542.57,
+    "ore_value_usd_per_ton": 324361,
+    "profit_usd": 136318663,
+    "profitable": true,
+    "revenue_breakdown_usd": {
+     "cobalt": 26400,
+     "iron": 19200,
+     "nickel": 166400,
+     "platinum_group_metals": 76800,
+     "water": 259200000
+    },
+    "revenue_usd": 259488800,
+    "ship_id": "ion-drifter",
+    "tons": 800,
+    "value_caveat": "Revenue depends on the composition inference and on the water price, which is an avoided launch cost rather than a market price. Call get_assumptions for both."
+   },
+   "ms": 1,
+   "error": null,
+   "at": 1795674088655
+  },
+  {
+   "type": "thinking",
+   "text": "```json\n{\n  \"feasible\": false,\n  \"requested_tons\": 10000,\n  \"blocking_constraint\": \"cargo_capacity_tons\",\n  \"largest_hold_in_fleet_tons\": 2000,\n  \"second_constraint\": \"propellant_capacity_tons\",\n  \"closest_achievable\": {\n    \"asteroid_id\": \"101955\",\n    \"tonnage_tons\": 800,\n    \"profit_usd\": 136318663,\n    \"mission_days\": 542.57\n  },\n  \"sources\": {\n    \"requested_tons\": \"user_goal\",\n    \"largest_hold_in_fleet_tons\": \"list_ships\",\n    \"closest_achievable.tonnage_tons\": \"estimate_profit\",\n    \"closest_achievable.profit_usd\": \"estimate_profit\",\n    \"closest_achievable.mission_days\": \"estimate_profit\"\n  }\n}\n```\n\nTen thousand tons cannot be done, and it failed twice for two different reasons. No hull in the fleet holds that much, so cargo capacity stops it before anything else does. Filling the largest hold then runs out of propellant, because the return leg carries the ore. The haul I costed above is what the ship can actually bring home, and that one does pay.",
+   "at": 1795674088655
+  },
+  {
+   "type": "final_plan",
+   "plan": {
+    "feasible": false,
+    "requested_tons": 10000,
+    "blocking_constraint": "cargo_capacity_tons",
+    "largest_hold_in_fleet_tons": 2000,
+    "second_constraint": "propellant_capacity_tons",
+    "closest_achievable": {
+     "asteroid_id": "101955",
+     "tonnage_tons": 800,
+     "profit_usd": 136318663,
+     "mission_days": 542.57
+    },
+    "sources": {
+     "requested_tons": "user_goal",
+     "largest_hold_in_fleet_tons": "list_ships",
+     "closest_achievable.tonnage_tons": "estimate_profit",
+     "closest_achievable.profit_usd": "estimate_profit",
+     "closest_achievable.mission_days": "estimate_profit"
+    }
+   },
+   "text": "```json\n{\n  \"feasible\": false,\n  \"requested_tons\": 10000,\n  \"blocking_constraint\": \"cargo_capacity_tons\",\n  \"largest_hold_in_fleet_tons\": 2000,\n  \"second_constraint\": \"propellant_capacity_tons\",\n  \"closest_achievable\": {\n    \"asteroid_id\": \"101955\",\n    \"tonnage_tons\": 800,\n    \"profit_usd\": 136318663,\n    \"mission_days\": 542.57\n  },\n  \"sources\": {\n    \"requested_tons\": \"user_goal\",\n    \"largest_hold_in_fleet_tons\": \"list_ships\",\n    \"closest_achievable.tonnage_tons\": \"estimate_profit\",\n    \"closest_achievable.profit_usd\": \"estimate_profit\",\n    \"closest_achievable.mission_days\": \"estimate_profit\"\n  }\n}\n```\n\nTen thousand tons cannot be done, and it failed twice for two different reasons. No hull in the fleet holds that much, so cargo capacity stops it before anything else does. Filling the largest hold then runs out of propellant, because the return leg carries the ore. The haul I costed above is what the ship can actually bring home, and that one does pay.",
+   "totals": {
+    "tool_calls": 7,
+    "turns": 5,
+    "input_tokens": 13800,
+    "output_tokens": 1440,
+    "cost_usd": 0.02922
+   },
+   "at": 1795674088655
+  },
+  {
+   "type": "done",
+   "totals": {
+    "tool_calls": 7,
+    "turns": 5,
+    "input_tokens": 13800,
+    "output_tokens": 1440,
+    "cost_usd": 0.02922
+   },
+   "at": 1795674088655
+  }
+ ]
+}

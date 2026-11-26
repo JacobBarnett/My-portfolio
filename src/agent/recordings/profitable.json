@@ -1,0 +1,803 @@
+{
+ "goal": "Find the most profitable asteroid I can reach, mine 500 tons, and bring it home.",
+ "live": false,
+ "recorded_at": "2026-11-26T06:21:28.647Z",
+ "model": "scripted stand in",
+ "totals": {
+  "tool_calls": 9,
+  "turns": 5,
+  "input_tokens": 13800,
+  "output_tokens": 1440,
+  "cost_usd": 0.02922
+ },
+ "plan": {
+  "target": {
+   "asteroid_id": "101955",
+   "name": "101955 Bennu (1999 RQ36)",
+   "why_this_one": "Highest profit of the candidates costed, with composition from spectral_taxonomy."
+  },
+  "ship_id": "ion-drifter",
+  "mission": {
+   "delta_v_km_s": 6.995,
+   "travel_days": 265.5,
+   "mission_days": 539,
+   "propellant_tons": 74.2,
+   "tonnage_tons": 500
+  },
+  "economics": {
+   "revenue_usd": 162180500,
+   "cost_usd": 122604318,
+   "profit_usd": 39576182
+  },
+  "candidates_considered": [
+   {
+    "asteroid_id": "2009-uy19",
+    "profit_usd": 11490216,
+    "rejected_because": "lower profit than the winner"
+   },
+   {
+    "asteroid_id": "2010-nu71",
+    "profit_usd": -547577,
+    "rejected_because": "loses money at this tonnage"
+   },
+   {
+    "asteroid_id": "162173",
+    "profit_usd": 11295988,
+    "rejected_because": "lower profit than the winner"
+   }
+  ],
+  "risks": [
+   "Water price is an avoided launch cost, not a market price, so revenue moves with launch costs.",
+   "Composition is an inference. Check composition_source before committing capital."
+  ],
+  "sources": {
+   "mission.delta_v_km_s": "calculate_transfer",
+   "mission.travel_days": "calculate_transfer",
+   "mission.mission_days": "estimate_profit",
+   "mission.propellant_tons": "calculate_transfer",
+   "mission.tonnage_tons": "user_goal",
+   "economics.revenue_usd": "estimate_profit",
+   "economics.cost_usd": "estimate_profit",
+   "economics.profit_usd": "estimate_profit"
+  }
+ },
+ "events": [
+  {
+   "type": "run_started",
+   "run_id": "7a0297db-3cb1-4298-b9e5-1945c165fe99",
+   "calls_limit": 24,
+   "at": 1795674088610
+  },
+  {
+   "type": "thinking",
+   "text": "Starting with the fleet and the catalogue.",
+   "at": 1795674088613
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_1",
+   "name": "list_ships",
+   "input": {},
+   "at": 1795674088613
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_1",
+   "name": "list_ships",
+   "input": {},
+   "output": {
+    "note": "The ship catalog. Returned by the list_ships tool. The agent needs this to recover from a failed plan by choosing a different ship, so it is data rather than prose in a prompt.",
+    "ships": [
+     {
+      "capital_cost_usd": 120000000,
+      "cargo_capacity_tons": 8,
+      "class": "chemical survey",
+      "design_life_missions": 5,
+      "dry_mass_tons": 3,
+      "exhaust_velocity_m_s": 3400,
+      "extraction_rate_kg_s": 0.2,
+      "id": "prospector-1",
+      "name": "Prospector 1",
+      "notes": "Cheap and quick to reach a target, but the hold is tiny. Good for sampling, not for revenue.",
+      "propellant_capacity_tons": 12,
+      "transfer_time_multiplier": 1
+     },
+     {
+      "capital_cost_usd": 900000000,
+      "cargo_capacity_tons": 600,
+      "class": "chemical freighter",
+      "design_life_missions": 10,
+      "dry_mass_tons": 28,
+      "exhaust_velocity_m_s": 3400,
+      "extraction_rate_kg_s": 0.8,
+      "id": "hauler-7",
+      "name": "Hauler 7",
+      "notes": "Large hold, but a chemical stage pays the rocket equation in full on the way home with the ore aboard. Expect it to run out of propellant on anything but the easiest targets.",
+      "propellant_capacity_tons": 220,
+      "transfer_time_multiplier": 1
+     },
+     {
+      "capital_cost_usd": 820000000,
+      "cargo_capacity_tons": 2000,
+      "class": "electric freighter",
+      "design_life_missions": 12,
+      "dry_mass_tons": 18,
+      "exhaust_velocity_m_s": 30000,
+      "extraction_rate_kg_s": 0.8,
+      "id": "ion-drifter",
+      "name": "Ion Drifter",
+      "notes": "An exhaust velocity nine times higher turns the return leg from impossible into cheap. The price is thrust, so every transfer takes about half again as long.",
+      "propellant_capacity_tons": 120,
+      "transfer_time_multiplier": 1.5
+     }
+    ]
+   },
+   "ms": 5,
+   "error": null,
+   "at": 1795674088618
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_2",
+   "name": "search_asteroids",
+   "input": {
+    "composition": "water",
+    "limit": 6
+   },
+   "at": 1795674088618
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_2",
+   "name": "search_asteroids",
+   "input": {
+    "composition": "water",
+    "limit": 6
+   },
+   "output": {
+    "asteroids": [
+     {
+      "composition_class": "C",
+      "composition_source": "albedo_inference",
+      "delta_v_km_s": 5.079,
+      "des": "2009 UY19",
+      "diameter_m": 105,
+      "id": "2009-uy19",
+      "name": "(2009 UY19)",
+      "round_trip_days": 370,
+      "water_fraction": 0.1
+     },
+     {
+      "composition_class": "C",
+      "composition_source": "albedo_inference",
+      "delta_v_km_s": 5.733,
+      "des": "2010 NU71",
+      "diameter_m": 1126,
+      "id": "2010-nu71",
+      "name": "(2010 NU71)",
+      "round_trip_days": 450,
+      "water_fraction": 0.1
+     },
+     {
+      "composition_class": "B",
+      "composition_source": "spectral_taxonomy",
+      "delta_v_km_s": 6.995,
+      "des": "101955",
+      "diameter_m": 484,
+      "id": "101955",
+      "name": "101955 Bennu (1999 RQ36)",
+      "round_trip_days": 362,
+      "water_fraction": 0.12
+     },
+     {
+      "composition_class": "C",
+      "composition_source": "spectral_taxonomy",
+      "delta_v_km_s": 8.248,
+      "des": "162173",
+      "diameter_m": 896,
+      "id": "162173",
+      "name": "162173 Ryugu (1999 JU3)",
+      "round_trip_days": 370,
+      "water_fraction": 0.1
+     },
+     {
+      "composition_class": "C",
+      "composition_source": "spectral_taxonomy",
+      "delta_v_km_s": 11.274,
+      "des": "175706",
+      "diameter_m": 1196,
+      "id": "175706",
+      "name": "175706 (1996 FG3)",
+      "round_trip_days": 450,
+      "water_fraction": 0.1
+     },
+     {
+      "composition_class": "C",
+      "composition_source": "albedo_inference",
+      "delta_v_km_s": 11.852,
+      "des": "363505",
+      "diameter_m": 1876,
+      "id": "363505",
+      "name": "363505 (2003 UC20)",
+      "round_trip_days": 322,
+      "water_fraction": 0.1
+     }
+    ],
+    "dataset_note": "Only objects with real JPL NHATS trajectory data are in here, so a famous asteroid may be absent because no published mission delta v exists for it.",
+    "matched": 6,
+    "returned": 6,
+    "sorted_by": "delta_v_km_s ascending"
+   },
+   "ms": 1,
+   "error": null,
+   "at": 1795674088619
+  },
+  {
+   "type": "thinking",
+   "text": "Four water bearing candidates. Costing them all in one call rather than one at a time.",
+   "at": 1795674088620
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_3",
+   "name": "compare_candidates",
+   "input": {
+    "asteroid_ids": [
+     "2009-uy19",
+     "2010-nu71",
+     "101955",
+     "162173"
+    ],
+    "ship_id": "ion-drifter",
+    "target_tons": 500
+   },
+   "at": 1795674088620
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_3",
+   "name": "compare_candidates",
+   "input": {
+    "asteroid_ids": [
+     "2009-uy19",
+     "2010-nu71",
+     "101955",
+     "162173"
+    ],
+    "ship_id": "ion-drifter",
+    "target_tons": 500
+   },
+   "output": {
+    "best_by_profit": "101955",
+    "candidates": [
+     {
+      "asteroid_id": "2009-uy19",
+      "binding_constraint": "none",
+      "composition_class": "C",
+      "composition_source": "albedo_inference",
+      "cost_usd": 123690284,
+      "delta_v_km_s": 5.079,
+      "feasible": true,
+      "mission_days": 551,
+      "name": "(2009 UY19)",
+      "ore_value_usd_per_ton": 270361,
+      "profit_usd": 11490216,
+      "propellant_tons": 51.39,
+      "revenue_usd": 135180500
+     },
+     {
+      "asteroid_id": "2010-nu71",
+      "binding_constraint": "none",
+      "composition_class": "C",
+      "composition_source": "albedo_inference",
+      "cost_usd": 135728077,
+      "delta_v_km_s": 5.733,
+      "feasible": true,
+      "mission_days": 671,
+      "name": "(2010 NU71)",
+      "ore_value_usd_per_ton": 270361,
+      "profit_usd": -547577,
+      "propellant_tons": 58.95,
+      "revenue_usd": 135180500
+     },
+     {
+      "asteroid_id": "101955",
+      "binding_constraint": "none",
+      "composition_class": "B",
+      "composition_source": "spectral_taxonomy",
+      "cost_usd": 122604318,
+      "delta_v_km_s": 6.995,
+      "feasible": true,
+      "mission_days": 539,
+      "name": "101955 Bennu (1999 RQ36)",
+      "ore_value_usd_per_ton": 324361,
+      "profit_usd": 39576182,
+      "propellant_tons": 74.2,
+      "revenue_usd": 162180500
+     },
+     {
+      "asteroid_id": "162173",
+      "binding_constraint": "none",
+      "composition_class": "C",
+      "composition_source": "spectral_taxonomy",
+      "cost_usd": 123884512,
+      "delta_v_km_s": 8.248,
+      "feasible": true,
+      "mission_days": 551,
+      "name": "162173 Ryugu (1999 JU3)",
+      "ore_value_usd_per_ton": 270361,
+      "profit_usd": 11295988,
+      "propellant_tons": 90.24,
+      "revenue_usd": 135180500
+     }
+    ],
+    "note": "One call per comparison instead of one per asteroid per metric. All rows use the same engine as the single asteroid tools, so the numbers match.",
+    "ship_id": "ion-drifter",
+    "target_tons": 500
+   },
+   "ms": 2,
+   "error": null,
+   "at": 1795674088622
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_4",
+   "name": "get_assumptions",
+   "input": {},
+   "at": 1795674088622
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_4",
+   "name": "get_assumptions",
+   "input": {},
+   "output": {
+    "commodity_prices_usd_per_ton": {
+     "cobalt": {
+      "confidence": "high",
+      "source": "London Metal Exchange cobalt, 2026 range",
+      "value": 33000
+     },
+     "iron": {
+      "confidence": "high",
+      "source": "Terrestrial iron ore price, 2026 range",
+      "value": 120
+     },
+     "nickel": {
+      "confidence": "high",
+      "source": "London Metal Exchange nickel, 2026 range",
+      "value": 16000
+     },
+     "platinum_group_metals": {
+      "confidence": "high",
+      "source": "Platinum at roughly 1000 USD per troy ounce",
+      "value": 32000000
+     },
+     "water_in_orbit": {
+      "confidence": "defensible but policy dependent",
+      "source": "Avoided launch cost. SpaceX published Falcon 9 price of about 2700 USD per kg to low Earth orbit, so a ton of water already in orbit displaces that much launch mass.",
+      "value": 2700000
+     }
+    },
+    "composition_model": {
+     "confidence": "class assignment is often an inference, the fractions inside a class are literature averages",
+     "description": "Mass fractions by spectral class, with platinum group metals in parts per million. Each asteroid record carries a composition_source field saying whether its class came from published taxonomy, from an albedo inference, or from nothing at all.",
+     "sources": {
+      "carbonaceous_C_and_B": "CI and CM chondrite water content, 8 to 12 percent by mass as hydrated minerals",
+      "metallic_M": "Iron meteorite bulk composition, roughly 89 percent iron and 8 percent nickel, platinum group metals at tens of ppm",
+      "stony_S": "Ordinary chondrite composition, metal in the low tens of percent and essentially no water"
+     }
+    },
+    "cost_model": {
+     "operations_usd_per_day": {
+      "confidence": "low, an estimate",
+      "source": "Order of magnitude for a small mission operations team, ground network time included",
+      "value": 100000
+     },
+     "propellant_usd_per_ton": {
+      "confidence": "high",
+      "source": "Industrial argon, the propellant Starlink thrusters use, at roughly 5 USD per kg",
+      "value": 5000
+     }
+    },
+    "mission_model": {
+     "delta_v_split": {
+      "confidence": "simplification, a real mission would not split evenly",
+      "description": "NHATS publishes one total round trip delta v. The engine splits it evenly between the outbound leg and the return leg.",
+      "value": 0.5
+     },
+     "included_stay_days": {
+      "confidence": "follows from the data source",
+      "description": "The NHATS query that built the dataset required a stay of at least 8 days, so that much surface time is already inside round_trip_days. Mining beyond 8 days extends the mission.",
+      "value": 8
+     },
+     "ore_density_t_per_m3": {
+      "confidence": "medium",
+      "source": "Typical rubble pile bulk density, used only to check that a tonnage target is small next to the object",
+      "value": 2
+     }
+    },
+    "note": "Every constant the engine uses that is not measured. Returned by the get_assumptions tool so that even an assumption has a traceable source. The UI labels these as assumptions, not measurements."
+   },
+   "ms": 0,
+   "error": null,
+   "at": 1795674088622
+  },
+  {
+   "type": "thinking",
+   "text": "101955 leads on profit. Pulling the detail and the transfer for it.",
+   "at": 1795674088623
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_5",
+   "name": "get_asteroid_details",
+   "input": {
+    "asteroid_id": "101955"
+   },
+   "at": 1795674088623
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_5",
+   "name": "get_asteroid_details",
+   "input": {
+    "asteroid_id": "101955"
+   },
+   "output": {
+    "albedo": 0.044,
+    "composition": {
+     "cobalt_fraction": 0.001,
+     "iron_fraction": 0.2,
+     "nickel_fraction": 0.013,
+     "pgm_ppm": 3,
+     "water_fraction": 0.12
+    },
+    "composition_caveat": "Composition is an inference, not a measurement. Check composition_source before relying on it.",
+    "composition_class": "B",
+    "composition_source": "spectral_taxonomy",
+    "delta_v_km_s": 6.995,
+    "delta_v_source": "JPL NHATS, total round trip mission delta v",
+    "density_g_cm3": 1.194,
+    "des": "101955",
+    "diameter_m": 484,
+    "diameter_source": "sbdb_measured",
+    "estimated_mass_tons": 70882501,
+    "h_mag": 20.2,
+    "id": "101955",
+    "name": "101955 Bennu (1999 RQ36)",
+    "orbit_condition_code": "0",
+    "rotation_period_h": 4.296061,
+    "round_trip_days": 362,
+    "spectral_class": "B"
+   },
+   "ms": 0,
+   "error": null,
+   "at": 1795674088623
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_6",
+   "name": "calculate_transfer",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "payload_tons": 500
+   },
+   "at": 1795674088623
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_6",
+   "name": "calculate_transfer",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "payload_tons": 500
+   },
+   "output": {
+    "asteroid_id": "101955",
+    "delta_v_km_s": 6.995,
+    "delta_v_per_leg_km_s": 3.5,
+    "delta_v_source": "JPL NHATS",
+    "feasible": true,
+    "launch_window": {
+     "note": "The dataset is a trajectory catalogue, not an ephemeris, so this is the duration class of the published solution rather than a dated window.",
+     "round_trip_days_published": 362
+    },
+    "mission_days": 539,
+    "payload_tons": 500,
+    "propellant_margin_tons": 45.8,
+    "propellant_outbound_tons": 10.15,
+    "propellant_return_tons": 64.05,
+    "propellant_tons": 74.2,
+    "ship_id": "ion-drifter",
+    "travel_days": 265.5,
+    "wet_mass_at_launch_tons": 92.2
+   },
+   "ms": 1,
+   "error": null,
+   "at": 1795674088624
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_7",
+   "name": "estimate_mining",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "target_tons": 500
+   },
+   "at": 1795674088624
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_7",
+   "name": "estimate_mining",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "target_tons": 500
+   },
+   "output": {
+    "asteroid_id": "101955",
+    "extends_mission": false,
+    "extraction_rate_tons_per_day": 69.12,
+    "fraction_of_object": 0.0000070539271525257124,
+    "included_stay_days": 8,
+    "mining_days": 7.23,
+    "object_mass_tons": 70882501,
+    "ship_id": "ion-drifter",
+    "yield_tons": 500
+   },
+   "ms": 0,
+   "error": null,
+   "at": 1795674088624
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_8",
+   "name": "estimate_profit",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "tons": 500
+   },
+   "at": 1795674088624
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_8",
+   "name": "estimate_profit",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "tons": 500
+   },
+   "output": {
+    "asteroid_id": "101955",
+    "cost_breakdown_usd": {
+     "operations": 53900000,
+     "propellant": 370985,
+     "ship_amortization": 68333333
+    },
+    "cost_usd": 122604318,
+    "mission_days": 539,
+    "ore_value_usd_per_ton": 324361,
+    "profit_usd": 39576182,
+    "profitable": true,
+    "revenue_breakdown_usd": {
+     "cobalt": 16500,
+     "iron": 12000,
+     "nickel": 104000,
+     "platinum_group_metals": 48000,
+     "water": 162000000
+    },
+    "revenue_usd": 162180500,
+    "ship_id": "ion-drifter",
+    "tons": 500,
+    "value_caveat": "Revenue depends on the composition inference and on the water price, which is an avoided launch cost rather than a market price. Call get_assumptions for both."
+   },
+   "ms": 0,
+   "error": null,
+   "at": 1795674088624
+  },
+  {
+   "type": "thinking",
+   "text": "Feasible and profitable. Building the timeline.",
+   "at": 1795674088625
+  },
+  {
+   "type": "tool_call_started",
+   "id": "toolu_offline_9",
+   "name": "simulate_mission",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "tons": 500
+   },
+   "at": 1795674088625
+  },
+  {
+   "type": "tool_call_finished",
+   "id": "toolu_offline_9",
+   "name": "simulate_mission",
+   "input": {
+    "asteroid_id": "101955",
+    "ship_id": "ion-drifter",
+    "tons": 500
+   },
+   "output": {
+    "asteroid_id": "101955",
+    "name": "101955 Bennu (1999 RQ36)",
+    "ship_id": "ion-drifter",
+    "timeline": [
+     {
+      "cargo_tons": 0,
+      "duration_days": 0,
+      "end_day": 0,
+      "note": "Departure stack fueled and holding",
+      "phase": "STANDBY",
+      "propellant_tons_remaining": 74.2,
+      "start_day": 0
+     },
+     {
+      "cargo_tons": 0,
+      "duration_days": 265.5,
+      "end_day": 265.5,
+      "note": "Outbound leg, hold empty",
+      "phase": "TRANSIT",
+      "propellant_tons_remaining": 64.05,
+      "start_day": 0
+     },
+     {
+      "cargo_tons": 0,
+      "duration_days": 1,
+      "end_day": 266.5,
+      "note": "Matching rotation and closing",
+      "phase": "APPROACH",
+      "propellant_tons_remaining": 64.05,
+      "start_day": 265.5
+     },
+     {
+      "cargo_tons": 0,
+      "duration_days": 0.5,
+      "end_day": 267,
+      "note": "Anchors into the surface",
+      "phase": "ANCHORING",
+      "propellant_tons_remaining": 64.05,
+      "start_day": 266.5
+     },
+     {
+      "cargo_tons": 100,
+      "duration_days": 1.3,
+      "end_day": 268.3,
+      "note": "Drill head cutting",
+      "phase": "DRILLING",
+      "propellant_tons_remaining": 64.05,
+      "start_day": 267
+     },
+     {
+      "cargo_tons": 500,
+      "duration_days": 5.2,
+      "end_day": 273.5,
+      "note": "Ore to the hold",
+      "phase": "EXTRACTING",
+      "propellant_tons_remaining": 64.05,
+      "start_day": 268.3
+     },
+     {
+      "cargo_tons": 500,
+      "duration_days": 265.5,
+      "end_day": 539,
+      "note": "Return leg, loaded",
+      "phase": "RETURNING",
+      "propellant_tons_remaining": 0,
+      "start_day": 273.5
+     },
+     {
+      "cargo_tons": 500,
+      "duration_days": 0,
+      "end_day": 539,
+      "note": "Delivered",
+      "phase": "COMPLETE",
+      "propellant_tons_remaining": 0,
+      "start_day": 539
+     }
+    ],
+    "timeline_note": "Durations sum to mission_days. Mining time can be shorter than the stay, because the published trajectory already includes a minimum stay.",
+    "tons": 500,
+    "totals": {
+     "cost_usd": 122604318,
+     "delta_v_km_s": 6.995,
+     "mission_days": 539,
+     "profit_usd": 39576182,
+     "propellant_tons": 74.2,
+     "revenue_usd": 162180500
+    }
+   },
+   "ms": 1,
+   "error": null,
+   "at": 1795674088626
+  },
+  {
+   "type": "thinking",
+   "text": "```json\n{\n  \"target\": {\n    \"asteroid_id\": \"101955\",\n    \"name\": \"101955 Bennu (1999 RQ36)\",\n    \"why_this_one\": \"Highest profit of the candidates costed, with composition from spectral_taxonomy.\"\n  },\n  \"ship_id\": \"ion-drifter\",\n  \"mission\": {\n    \"delta_v_km_s\": 6.995,\n    \"travel_days\": 265.5,\n    \"mission_days\": 539,\n    \"propellant_tons\": 74.2,\n    \"tonnage_tons\": 500\n  },\n  \"economics\": {\n    \"revenue_usd\": 162180500,\n    \"cost_usd\": 122604318,\n    \"profit_usd\": 39576182\n  },\n  \"candidates_considered\": [\n    {\n      \"asteroid_id\": \"2009-uy19\",\n      \"profit_usd\": 11490216,\n      \"rejected_because\": \"lower profit than the winner\"\n    },\n    {\n      \"asteroid_id\": \"2010-nu71\",\n      \"profit_usd\": -547577,\n      \"rejected_because\": \"loses money at this tonnage\"\n    },\n    {\n      \"asteroid_id\": \"162173\",\n      \"profit_usd\": 11295988,\n      \"rejected_because\": \"lower profit than the winner\"\n    }\n  ],\n  \"risks\": [\n    \"Water price is an avoided launch cost, not a market price, so revenue moves with launch costs.\",\n    \"Composition is an inference. Check composition_source before committing capital.\"\n  ],\n  \"sources\": {\n    \"mission.delta_v_km_s\": \"calculate_transfer\",\n    \"mission.travel_days\": \"calculate_transfer\",\n    \"mission.mission_days\": \"estimate_profit\",\n    \"mission.propellant_tons\": \"calculate_transfer\",\n    \"mission.tonnage_tons\": \"user_goal\",\n    \"economics.revenue_usd\": \"estimate_profit\",\n    \"economics.cost_usd\": \"estimate_profit\",\n    \"economics.profit_usd\": \"estimate_profit\"\n  }\n}\n```\n\nThis target won on composition, not on proximity. The cheapest asteroid to reach in the catalogue is stony, and stony ore is worth a few hundred dollars a ton against a few hundred thousand for water bearing ore, so a lower delta v could not come close to closing that gap.",
+   "at": 1795674088627
+  },
+  {
+   "type": "final_plan",
+   "plan": {
+    "target": {
+     "asteroid_id": "101955",
+     "name": "101955 Bennu (1999 RQ36)",
+     "why_this_one": "Highest profit of the candidates costed, with composition from spectral_taxonomy."
+    },
+    "ship_id": "ion-drifter",
+    "mission": {
+     "delta_v_km_s": 6.995,
+     "travel_days": 265.5,
+     "mission_days": 539,
+     "propellant_tons": 74.2,
+     "tonnage_tons": 500
+    },
+    "economics": {
+     "revenue_usd": 162180500,
+     "cost_usd": 122604318,
+     "profit_usd": 39576182
+    },
+    "candidates_considered": [
+     {
+      "asteroid_id": "2009-uy19",
+      "profit_usd": 11490216,
+      "rejected_because": "lower profit than the winner"
+     },
+     {
+      "asteroid_id": "2010-nu71",
+      "profit_usd": -547577,
+      "rejected_because": "loses money at this tonnage"
+     },
+     {
+      "asteroid_id": "162173",
+      "profit_usd": 11295988,
+      "rejected_because": "lower profit than the winner"
+     }
+    ],
+    "risks": [
+     "Water price is an avoided launch cost, not a market price, so revenue moves with launch costs.",
+     "Composition is an inference. Check composition_source before committing capital."
+    ],
+    "sources": {
+     "mission.delta_v_km_s": "calculate_transfer",
+     "mission.travel_days": "calculate_transfer",
+     "mission.mission_days": "estimate_profit",
+     "mission.propellant_tons": "calculate_transfer",
+     "mission.tonnage_tons": "user_goal",
+     "economics.revenue_usd": "estimate_profit",
+     "economics.cost_usd": "estimate_profit",
+     "economics.profit_usd": "estimate_profit"
+    }
+   },
+   "text": "```json\n{\n  \"target\": {\n    \"asteroid_id\": \"101955\",\n    \"name\": \"101955 Bennu (1999 RQ36)\",\n    \"why_this_one\": \"Highest profit of the candidates costed, with composition from spectral_taxonomy.\"\n  },\n  \"ship_id\": \"ion-drifter\",\n  \"mission\": {\n    \"delta_v_km_s\": 6.995,\n    \"travel_days\": 265.5,\n    \"mission_days\": 539,\n    \"propellant_tons\": 74.2,\n    \"tonnage_tons\": 500\n  },\n  \"economics\": {\n    \"revenue_usd\": 162180500,\n    \"cost_usd\": 122604318,\n    \"profit_usd\": 39576182\n  },\n  \"candidates_considered\": [\n    {\n      \"asteroid_id\": \"2009-uy19\",\n      \"profit_usd\": 11490216,\n      \"rejected_because\": \"lower profit than the winner\"\n    },\n    {\n      \"asteroid_id\": \"2010-nu71\",\n      \"profit_usd\": -547577,\n      \"rejected_because\": \"loses money at this tonnage\"\n    },\n    {\n      \"asteroid_id\": \"162173\",\n      \"profit_usd\": 11295988,\n      \"rejected_because\": \"lower profit than the winner\"\n    }\n  ],\n  \"risks\": [\n    \"Water price is an avoided launch cost, not a market price, so revenue moves with launch costs.\",\n    \"Composition is an inference. Check composition_source before committing capital.\"\n  ],\n  \"sources\": {\n    \"mission.delta_v_km_s\": \"calculate_transfer\",\n    \"mission.travel_days\": \"calculate_transfer\",\n    \"mission.mission_days\": \"estimate_profit\",\n    \"mission.propellant_tons\": \"calculate_transfer\",\n    \"mission.tonnage_tons\": \"user_goal\",\n    \"economics.revenue_usd\": \"estimate_profit\",\n    \"economics.cost_usd\": \"estimate_profit\",\n    \"economics.profit_usd\": \"estimate_profit\"\n  }\n}\n```\n\nThis target won on composition, not on proximity. The cheapest asteroid to reach in the catalogue is stony, and stony ore is worth a few hundred dollars a ton against a few hundred thousand for water bearing ore, so a lower delta v could not come close to closing that gap.",
+   "totals": {
+    "tool_calls": 9,
+    "turns": 5,
+    "input_tokens": 13800,
+    "output_tokens": 1440,
+    "cost_usd": 0.02922
+   },
+   "at": 1795674088627
+  },
+  {
+   "type": "done",
+   "totals": {
+    "tool_calls": 9,
+    "turns": 5,
+    "input_tokens": 13800,
+    "output_tokens": 1440,
+    "cost_usd": 0.02922
+   },
+   "at": 1795674088627
+  }
+ ]
+}

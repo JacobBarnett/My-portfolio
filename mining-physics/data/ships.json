@@ -1,0 +1,47 @@
+{
+ "note": "The ship catalog. Returned by the list_ships tool. The agent needs this to recover from a failed plan by choosing a different ship, so it is data rather than prose in a prompt.",
+ "ships": [
+  {
+   "id": "prospector-1",
+   "name": "Prospector 1",
+   "class": "chemical survey",
+   "dry_mass_tons": 3,
+   "propellant_capacity_tons": 12,
+   "cargo_capacity_tons": 8,
+   "exhaust_velocity_m_s": 3400,
+   "extraction_rate_kg_s": 0.2,
+   "capital_cost_usd": 120000000,
+   "design_life_missions": 5,
+   "transfer_time_multiplier": 1,
+   "notes": "Cheap and quick to reach a target, but the hold is tiny. Good for sampling, not for revenue."
+  },
+  {
+   "id": "hauler-7",
+   "name": "Hauler 7",
+   "class": "chemical freighter",
+   "dry_mass_tons": 28,
+   "propellant_capacity_tons": 220,
+   "cargo_capacity_tons": 600,
+   "exhaust_velocity_m_s": 3400,
+   "extraction_rate_kg_s": 0.8,
+   "capital_cost_usd": 900000000,
+   "design_life_missions": 10,
+   "transfer_time_multiplier": 1,
+   "notes": "Large hold, but a chemical stage pays the rocket equation in full on the way home with the ore aboard. Expect it to run out of propellant on anything but the easiest targets."
+  },
+  {
+   "id": "ion-drifter",
+   "name": "Ion Drifter",
+   "class": "electric freighter",
+   "dry_mass_tons": 18,
+   "propellant_capacity_tons": 120,
+   "cargo_capacity_tons": 2000,
+   "exhaust_velocity_m_s": 30000,
+   "extraction_rate_kg_s": 0.8,
+   "capital_cost_usd": 820000000,
+   "design_life_missions": 12,
+   "transfer_time_multiplier": 1.5,
+   "notes": "An exhaust velocity nine times higher turns the return leg from impossible into cheap. The price is thrust, so every transfer takes about half again as long."
+  }
+ ]
+}

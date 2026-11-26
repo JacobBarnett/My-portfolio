@@ -515,3 +515,285 @@
   background: rgba(104, 211, 145, 0.15);
   border-radius: 2px;
 }
+
+
+/* ══ FLIGHT PLAN ══
+   The deck that appears when Mission Control hands a planned mission over.
+   Same instrument language as the rest of this dashboard. */
+
+.amds-fp-badge {
+  font-size: 0.6rem;
+  letter-spacing: 0.12em;
+  color: #63b3ed;
+  border: 1px solid rgba(99, 179, 237, 0.4);
+  background: rgba(99, 179, 237, 0.1);
+  border-radius: 3px;
+  padding: 0.15rem 0.4rem;
+}
+
+.amds-fp {
+  padding: 0.75rem;
+  border-bottom: 1px solid rgba(104, 211, 145, 0.12);
+}
+
+.amds-fp-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.amds-fp-exit {
+  background: none;
+  border: none;
+  color: rgba(232, 237, 245, 0.4);
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.55rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+}
+.amds-fp-exit:hover {
+  color: #fc8181;
+}
+
+.amds-fp-goal {
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: rgba(232, 237, 245, 0.72);
+  font-style: italic;
+  margin: 0.3rem 0 0.5rem;
+}
+
+.amds-fp-target {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: #e8edf5;
+  margin-bottom: 0.5rem;
+}
+.amds-fp-ship {
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(104, 211, 145, 0.7);
+}
+
+.amds-fp-strip {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-bottom: 0.4rem;
+}
+.amds-fp-seg {
+  border-radius: 1px;
+  min-width: 2px;
+  transition: background 0.3s;
+}
+.amds-fp-seg-on {
+  box-shadow: 0 0 8px currentColor;
+  filter: brightness(1.25);
+}
+
+.amds-fp-scrub {
+  width: 100%;
+  margin: 0 0 0.3rem;
+}
+
+.amds-fp-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.amds-fp-phase {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  margin-right: 0.4rem;
+}
+.amds-fp-note {
+  font-size: 0.66rem;
+  color: rgba(232, 237, 245, 0.55);
+}
+.amds-fp-day {
+  font-size: 0.62rem;
+  color: rgba(232, 237, 245, 0.5);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.amds-fp-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.amds-fp-play,
+.amds-fp-btn,
+.amds-fp-speed {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(104, 211, 145, 0.14);
+  color: rgba(232, 237, 245, 0.7);
+  border-radius: 3px;
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.5rem;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.amds-fp-play {
+  flex: 1;
+  background: rgba(104, 211, 145, 0.14);
+  border-color: rgba(104, 211, 145, 0.4);
+  color: #68d391;
+  font-weight: 600;
+}
+.amds-fp-play:hover {
+  background: rgba(104, 211, 145, 0.22);
+}
+.amds-fp-btn:hover,
+.amds-fp-speed:hover {
+  border-color: rgba(104, 211, 145, 0.4);
+  color: #68d391;
+}
+.amds-fp-speeds {
+  display: flex;
+  gap: 2px;
+}
+.amds-fp-speed-on {
+  background: rgba(104, 211, 145, 0.14);
+  border-color: rgba(104, 211, 145, 0.4);
+  color: #68d391;
+}
+
+.amds-fp-speed-note {
+  font-size: 0.58rem;
+  color: rgba(232, 237, 245, 0.38);
+  margin: 0.35rem 0 0.6rem;
+}
+
+.amds-fp-readout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+.amds-fp-readout-item {
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 3px;
+  padding: 0.35rem 0.45rem;
+}
+.amds-fp-readout-label {
+  font-size: 0.52rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(232, 237, 245, 0.4);
+}
+.amds-fp-readout-value {
+  font-size: 0.78rem;
+  color: #e8edf5;
+  font-variant-numeric: tabular-nums;
+}
+.amds-fp-readout-of {
+  font-size: 0.55rem;
+  color: rgba(232, 237, 245, 0.35);
+  margin-left: 0.3rem;
+}
+
+.amds-fp-details {
+  margin-top: 0.6rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.amds-fp-details-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.62rem;
+  padding: 0.12rem 0;
+  color: rgba(232, 237, 245, 0.75);
+}
+.amds-fp-details-row span:first-child {
+  color: rgba(232, 237, 245, 0.4);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.55rem;
+}
+.amds-fp-details-row em {
+  font-style: normal;
+  font-size: 0.5rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(232, 237, 245, 0.4);
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 2px;
+  padding: 0.05rem 0.25rem;
+  margin-left: 0.3rem;
+}
+
+.amds-fp-compare {
+  margin-top: 0.75rem;
+  padding: 0.6rem;
+  border: 1px solid rgba(104, 211, 145, 0.35);
+  background: rgba(104, 211, 145, 0.06);
+  border-radius: 4px;
+}
+.amds-fp-compare-bad {
+  border-color: rgba(252, 129, 129, 0.45);
+  background: rgba(252, 129, 129, 0.07);
+}
+.amds-fp-compare-head {
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #68d391;
+  margin-bottom: 0.4rem;
+}
+.amds-fp-compare-bad .amds-fp-compare-head {
+  color: #fc8181;
+}
+.amds-fp-compare table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.64rem;
+  font-variant-numeric: tabular-nums;
+}
+.amds-fp-compare th {
+  font-size: 0.5rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(232, 237, 245, 0.35);
+  font-weight: 400;
+  padding: 0.2rem 0.15rem;
+}
+.amds-fp-compare td {
+  padding: 0.2rem 0.15rem;
+  color: rgba(232, 237, 245, 0.8);
+  border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+.amds-fp-r {
+  text-align: right;
+}
+.amds-fp-row-bad td {
+  color: #fc8181;
+}
+.amds-fp-compare-note {
+  font-size: 0.58rem;
+  line-height: 1.5;
+  color: rgba(232, 237, 245, 0.45);
+  margin: 0.45rem 0 0;
+}
+
+.amds-fp-launch {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.amds-fp-launch-note {
+  font-size: 0.66rem;
+  line-height: 1.5;
+  color: rgba(232, 237, 245, 0.55);
+}

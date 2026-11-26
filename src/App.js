@@ -6,6 +6,8 @@ import TeslaUI from "./TeslaUI";
 import RoboTaxi from "./RoboTaxi";
 import AMD from "./AMD";
 import AMDS from "./AMDS";
+import ToolsDev from "./ToolsDev";
+import MissionControl from "./MissionControl";
 
 function App() {
   return (
@@ -19,6 +21,8 @@ function App() {
         <Route path="/robotaxi" element={<RoboTaxi />} />
         <Route path="/asteroids" element={<AMD />} />
         <Route path="/mining" element={<AMDS />} />
+        <Route path="/tools" element={<ToolsDev />} />
+        <Route path="/mission-control" element={<MissionControl />} />
       </Routes>
     </BrowserRouter>
   );
