@@ -446,6 +446,19 @@ export default function Portfolio() {
               <div className="game-arrow">→</div>
             </a>
 
+            <a href="/crossing" className="game-card reveal">
+              <div className="game-icon">▲ ▬</div>
+              <div className="game-info">
+                <div className="game-title">Crossing</div>
+                <div className="game-desc">
+                  Race a search that plans its whole route through the traffic
+                  before it moves. Watch what it sees while you lose to it.
+                </div>
+                <div className="game-tag">three.js · A* over space-time</div>
+              </div>
+              <div className="game-arrow">→</div>
+            </a>
+
             <a href="/connectfour" className="game-card reveal">
               <div className="game-icon">🔴 🟡</div>
               <div className="game-info">

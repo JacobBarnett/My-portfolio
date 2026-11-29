@@ -23,6 +23,7 @@
     "wasm:build": "wasm-pack build mining-physics --target web --out-dir pkg --release && cp mining-physics/pkg/mining_physics.js mining-physics/pkg/mining_physics_bg.wasm public/static-wasm/ && cp mining-physics/pkg/mining_physics.js mining-physics/pkg/mining_physics_bg.wasm mining-physics/pkg/mining_physics.d.ts src/wasm/",
     "wasm:build:node": "wasm-pack build mining-physics --target nodejs --out-dir pkg-node --release",
     "test:engine": "npm run wasm:build:node && node --test src/engine/call.node-test.mjs src/flight/playback.node-test.mjs",
+    "test:frogger": "node --test src/frogger/sim.node-test.mjs src/frogger/solver.node-test.mjs src/frogger/race.node-test.mjs src/frogger/layout.node-test.mjs",
     "test:rock": "node --test src/rock/shape.node-test.mjs src/rock/styles.node-test.mjs"
   },
   "eslintConfig": {

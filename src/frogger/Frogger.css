@@ -1,0 +1,368 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap");
+
+/* The site's own palette. This is a page of the portfolio, not a separate
+   product, and it should not announce itself as one. */
+.fg-root {
+  --navy: #0a192f;
+  --navy-2: #0e2038;
+  --line: rgba(200, 169, 110, 0.14);
+  --line-soft: rgba(136, 146, 176, 0.16);
+  --gold: #c8a96e;
+  --mint: #68d391;
+  --text: #e8edf5;
+  --dim: #8892b0;
+
+  /* 100vw counts the scrollbar gutter and overflows by it; 100vh does not
+     notice a phone's address bar sliding away. 100% and 100dvh are the same
+     numbers without either fault. */
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--navy);
+  color: var(--text);
+  font-family: "DM Sans", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── topbar ── */
+.fg-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem clamp(0.75rem, 2vw, 1.5rem);
+  border-bottom: 1px solid var(--line);
+  background: rgba(7, 18, 33, 0.9);
+}
+.fg-brand { display: flex; align-items: baseline; gap: 0.7rem; min-width: 0; }
+.fg-back {
+  color: var(--dim);
+  text-decoration: none;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0.2rem 0.35rem;
+  border-radius: 3px;
+  transition: color 0.2s;
+}
+.fg-back:hover { color: var(--gold); }
+.fg-title {
+  font-family: "DM Serif Display", serif;
+  font-size: clamp(1.05rem, 2.4vw, 1.5rem);
+  font-weight: 400;
+  margin: 0;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+.fg-sub {
+  font-size: 0.74rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fg-clock { text-align: right; flex-shrink: 0; }
+.fg-clock-val {
+  display: block;
+  font-size: clamp(1.1rem, 2.6vw, 1.6rem);
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+  line-height: 1;
+}
+.fg-clock-label {
+  font-size: 0.64rem;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+/* ── layout ── */
+.fg-main { flex: 1 1 auto; display: flex; min-height: 0; }
+.fg-panel {
+  flex: 0 0 236px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: 1rem 0.95rem;
+  overflow-y: auto;
+  background: rgba(6, 15, 28, 0.72);
+}
+.fg-panel-left { border-right: 1px solid var(--line-soft); }
+.fg-panel-right { border-left: 1px solid var(--line-soft); }
+
+/* min-width:0 or a flex item refuses to shrink below its content, and the
+   content here is a pixel-sized canvas that never gives any width back. */
+.fg-viewport { flex: 1 1 auto; position: relative; min-width: 0; overflow: hidden; }
+.fg-viewport canvas { display: block; }
+
+.fg-sect-title {
+  font-size: 0.66rem;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin: 0 0 0.6rem;
+  font-weight: 500;
+}
+
+/* ── difficulty ── */
+.fg-diffs { display: flex; flex-direction: column; gap: 0.3rem; }
+.fg-diff {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s;
+}
+.fg-diff:hover { border-color: rgba(200, 169, 110, 0.4); }
+.fg-diff.is-on { border-color: var(--gold); background: rgba(200, 169, 110, 0.09); }
+.fg-diff-name { font-size: 0.86rem; }
+.fg-diff-h {
+  font-size: 0.66rem;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.fg-blurb { margin: 0.55rem 0 0; font-size: 0.74rem; line-height: 1.5; color: var(--dim); }
+
+/* ── bars ── */
+.fg-bar { margin-bottom: 0.7rem; }
+.fg-bar-head { display: flex; justify-content: space-between; margin-bottom: 0.25rem; }
+.fg-bar-label { font-size: 0.76rem; }
+.fg-bar-note { font-size: 0.68rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+.fg-bar-track { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.fg-bar-fill { height: 100%; border-radius: 3px; transition: width 0.12s linear; }
+.fg-bar-gold { background: var(--gold); }
+.fg-bar-mint { background: var(--mint); }
+
+/* ── stat rows ── */
+.fg-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.22rem 0;
+  font-size: 0.74rem;
+  border-bottom: 1px solid rgba(136, 146, 176, 0.08);
+}
+.fg-row-k { color: var(--dim); }
+.fg-row-v { font-variant-numeric: tabular-nums; }
+
+/* ── toggles ── */
+.fg-toggle {
+  display: flex;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.45rem 0.5rem;
+  margin-bottom: 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fg-toggle:hover { background: rgba(255, 255, 255, 0.03); }
+.fg-toggle-box {
+  flex: 0 0 auto;
+  width: 13px;
+  height: 13px;
+  margin-top: 2px;
+  border: 1px solid var(--dim);
+  border-radius: 2px;
+}
+.fg-toggle.is-on .fg-toggle-box { background: var(--gold); border-color: var(--gold); }
+.fg-toggle-text { display: flex; flex-direction: column; gap: 0.12rem; }
+.fg-toggle-label { font-size: 0.78rem; }
+.fg-toggle-hint { font-size: 0.68rem; line-height: 1.45; color: var(--dim); }
+
+.fg-keys { margin: 0 0 0.4rem; font-size: 0.74rem; color: var(--dim); }
+.fg-keys kbd {
+  display: inline-block;
+  min-width: 1.15rem;
+  padding: 0.06rem 0.25rem;
+  margin-right: 0.15rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  font: inherit;
+  font-size: 0.7rem;
+  text-align: center;
+}
+.fg-keys-touch { display: none; }
+.fg-note p { margin: 0; font-size: 0.72rem; line-height: 1.6; color: var(--dim); }
+
+/* ── overlays ── */
+.fg-count,
+.fg-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.fg-count span {
+  font-family: "DM Serif Display", serif;
+  font-size: clamp(3rem, 12vw, 6rem);
+  color: var(--gold);
+  opacity: 0.85;
+  text-shadow: 0 0 40px rgba(10, 25, 47, 0.9);
+}
+.fg-over { background: rgba(5, 13, 25, 0.72); pointer-events: auto; }
+.fg-over-card {
+  max-width: min(90%, 24rem);
+  padding: 1.5rem 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(10, 25, 47, 0.97);
+  text-align: center;
+}
+.fg-over-head {
+  font-family: "DM Serif Display", serif;
+  font-size: 1.7rem;
+  margin-bottom: 0.5rem;
+}
+.fg-over-player { color: var(--gold); }
+.fg-over-ai { color: var(--mint); }
+.fg-over-tie { color: var(--text); }
+.fg-over-body { margin: 0 0 1.1rem; font-size: 0.84rem; line-height: 1.6; color: var(--dim); }
+.fg-over-btns { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; }
+.fg-btn {
+  padding: 0.5rem 0.95rem;
+  border: 1px solid var(--line-soft);
+  border-radius: 3px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s;
+}
+.fg-btn:hover { border-color: var(--gold); }
+.fg-btn-main { border-color: var(--gold); background: rgba(200, 169, 110, 0.12); }
+.fg-nogl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  text-align: center;
+  color: var(--dim);
+  font-size: 0.85rem;
+}
+
+/* The pad is for thumbs. A mouse has the keyboard. */
+.fg-pad { display: none; }
+
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .fg-bar-fill { transition: none; }
+}
+
+/* ── narrow and short ── */
+@media (max-width: 1080px) {
+  .fg-panel { flex-basis: 196px; }
+}
+
+/* Portrait on a phone. Unlike the mining simulator this game is taller than
+   it is wide, so upright is its natural shape and there is nothing to
+   apologise for: the panels fold under the board and the pad sits between
+   them, within thumb's reach of the bottom of the screen.
+
+   Everything here can shrink and everything that can shrink can scroll. The
+   first version pinned the panels at their content height, which left the pad
+   nowhere to go and it landed on top of them. */
+@media (max-width: 860px), (orientation: portrait) and (max-width: 680px) {
+  .fg-main { flex-direction: column; min-height: 0; }
+  .fg-viewport { order: 1; flex: 1 1 auto; min-height: 42vh; }
+  .fg-pad { order: 2; }
+  .fg-panel {
+    order: 3;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 24vh;
+    overflow-y: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 0.75rem 1.1rem;
+    padding: 0.55rem 0.85rem;
+    border: none;
+    border-top: 1px solid var(--line-soft);
+  }
+  .fg-sect { flex: 1 1 142px; min-width: 0; }
+  /* The three choices become one segmented control. Without min-width:0 a
+     flex item will not shrink below its content, and three buttons wide
+     enough for "0.75s lookahead" simply slide out under the next column. */
+  .fg-diffs { flex-direction: row; gap: 0.25rem; min-width: 0; }
+  .fg-diff {
+    flex: 1 1 0;
+    min-width: 0;
+    align-items: center;
+    padding: 0.3rem 0.2rem;
+  }
+  .fg-diff-name { font-size: 0.76rem; }
+  .fg-diff-h { display: none; }
+  .fg-note, .fg-howto, .fg-blurb { display: none; }
+  .fg-toggle-hint { display: none; }
+}
+
+@media (pointer: coarse) {
+  .fg-pad {
+    order: 2;
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 0.4rem;
+    /* An explicit width, not max-width. These are flex items, and `margin:auto`
+       on the cross axis cancels the default stretch, so a max-width alone
+       leaves the grid shrink-to-fit: three columns the width of an arrow
+       glyph, about 20px each, which is not a thumb target. */
+    width: min(15rem, 82%);
+    margin: 0.45rem auto;
+  }
+  .fg-padbtn {
+    min-height: 42px;
+    border: 1px solid var(--line-soft);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--text);
+    font-size: 1.1rem;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  .fg-padbtn:active { background: rgba(200, 169, 110, 0.2); border-color: var(--gold); }
+  .fg-padbtn-up { grid-column: 2; grid-row: 1; }
+  .fg-padbtn-left { grid-column: 1; grid-row: 2; }
+  .fg-padbtn-down { grid-column: 2; grid-row: 2; }
+  .fg-padbtn-right { grid-column: 3; grid-row: 2; }
+  .fg-keys { display: none; }
+  .fg-keys-touch { display: block; }
+  .fg-diff { min-height: 42px; }
+  .fg-btn { min-height: 40px; }
+}
+
+/* A laptop turned sideways, or a phone in landscape: height is the scarce
+   thing, so the chrome gets out of the way rather than the board. */
+@media (max-height: 520px) {
+  .fg-topbar { padding: 0.35rem 0.8rem; }
+  .fg-sub { display: none; }
+  .fg-panel { flex-basis: 172px; padding: 0.6rem; gap: 0.7rem; }
+  .fg-note, .fg-howto { display: none; }
+  .fg-pad { max-width: 13rem; margin: 0.25rem auto; }
+  .fg-padbtn { min-height: 34px; }
+}

@@ -5,6 +5,7 @@ import ConnectFour from "./ConnectFour";
 import TeslaUI from "./TeslaUI";
 import RoboTaxi from "./RoboTaxi";
 import AMDS from "./AMDS";
+import Frogger from "./frogger/Frogger";
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
         <Route path="/callback" element={<TeslaUI />} />
         <Route path="/robotaxi" element={<RoboTaxi />} />
         <Route path="/mining" element={<AMDS />} />
+        <Route path="/crossing" element={<Frogger />} />
       </Routes>
     </BrowserRouter>
   );
