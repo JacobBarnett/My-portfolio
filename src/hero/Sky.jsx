@@ -39,6 +39,18 @@ const FOV = rad(70);
 const SHOWER_GAP = 11;
 const SPORADIC_GAP = 4.5;
 
+// The spacecraft that fly over. These are rendered from the mining
+// simulator's own models by scripts/render-sky-craft.html, so the craft
+// crossing this page and the craft in the simulator are the same four, and
+// cannot drift apart. The sheet is one row of square cells.
+const CRAFT_SHEET = process.env.PUBLIC_URL + "/sky-craft.webp";
+const CRAFT_COUNT = 4;
+const CRAFT_CELL = 192;
+
+// You can genuinely see two satellites at once at twilight, so the sky is
+// allowed two, and usually has one.
+const MAX_PASSES = 2;
+
 const sunAt = (az, el) => [
   Math.sin(az) * Math.cos(el),
   Math.cos(az) * Math.cos(el),
@@ -120,7 +132,16 @@ export default function Sky() {
     const N = meanMotion(ALT);
 
     let meteors = [];
-    let pass = null;
+    let passes = [];
+
+    // Loaded lazily and never waited on. If it does not arrive, or the
+    // browser will not take webp, the craft is drawn by hand instead and the
+    // page is none the worse for it.
+    let sheet = null;
+    const sheetImg = new Image();
+    sheetImg.decoding = "async";
+    sheetImg.onload = () => { sheet = sheetImg; };
+    sheetImg.src = CRAFT_SHEET;
     let nextShower = 1.5;
     let nextSporadic = 3;
     let nextPass = 4;
@@ -250,6 +271,7 @@ export default function Sky() {
       const willEclipse = rnd() < 0.4;
       const p = {
         tm,
+        craft: Math.floor(rnd() * CRAFT_COUNT),
         sense: rnd() < 0.5 ? 1 : -1,
         sun: sunAt(willEclipse ? 0 : rad(90), SUN_ELEV),
         tilt: rad(16 + rnd() * 9),
@@ -320,8 +342,34 @@ export default function Sky() {
       live.arc(0, 0, gr, 0, TAU);
       live.fill();
 
-      live.rotate(heading);
       live.globalAlpha = Math.min(1, 0.72 * bright + 0.28);
+
+      if (sheet) {
+        // A real satellite holds its attitude: the bus points at the Earth
+        // and the arrays sit across the track. So the sprite stays upright
+        // and is only mirrored to face the way it is going, rather than
+        // being spun to the heading like an aeroplane.
+        const size = k * 2.9;
+        live.scale(Math.cos(heading) < 0 ? -1 : 1, 1);
+        live.drawImage(
+          sheet,
+          p.craft * CRAFT_CELL, 0, CRAFT_CELL, CRAFT_CELL,
+          -size / 2, -size / 2, size, size,
+        );
+        if (glint > 0.02) {
+          live.globalAlpha = 1;
+          live.strokeStyle = `rgba(255,253,246,${Math.min(0.95, glint).toFixed(3)})`;
+          live.lineWidth = Math.max(0.8, k / 32);
+          live.beginPath();
+          live.moveTo(-size * 0.42, 0);
+          live.lineTo(size * 0.42, 0);
+          live.stroke();
+        }
+        live.restore();
+        return;
+      }
+
+      live.rotate(heading);
       const u = k / 30;                            // one unit ~ the craft's scale
 
       // Solar arrays, on the axis across the direction of travel, as most
@@ -411,31 +459,30 @@ export default function Sky() {
         spawnMeteor(false);
         nextSporadic = nextGap(rnd, SPORADIC_GAP);
       }
-      if (!pass && nextPass <= 0) pass = newPass();
+      if (passes.length < MAX_PASSES && nextPass <= 0) {
+        const fresh = newPass();
+        if (fresh) passes.push(fresh);
+        nextPass = 70 + rnd() * 90;
+      }
 
       meteors = meteors.filter((m) => clock - m.t0 < m.dur + m.train + 0.05);
-      if (pass) {
-        pass.s += N * dt;
-        // The gap is counted from the end of a pass, not its start, or a pass
-        // long enough would be followed immediately by the next one.
-        if (pass.s > pass.sOut) {
-          pass = null;
-          nextPass = 45 + rnd() * 75;
-        }
-      }
+      passes = passes.filter((q) => {
+        q.s += N * dt;
+        return q.s <= q.sOut;
+      });
 
       live.clearRect(0, 0, w, h);
       for (const m of meteors) drawMeteor(m);
-      if (pass) drawSatellite(pass);
+      for (const q of passes) drawSatellite(q);
 
-      if (meteors.length || pass) {
+      if (meteors.length || passes.length) {
         raf = requestAnimationFrame(step);
       } else {
         // Nothing in flight, so stop burning frames and wake for the next one.
         last = 0;
         const until = Math.max(
           0.05,
-          Math.min(nextShower, nextSporadic, pass ? Infinity : nextPass),
+          Math.min(nextShower, nextSporadic, nextPass),
         );
         sleptFrom = performance.now();
         wake = setTimeout(tick, until * 1000);
@@ -482,7 +529,7 @@ export default function Sky() {
         // Skipping the gap rather than replaying it, so a tab left open for an
         // hour does not come back to an hour's worth of meteors at once.
         meteors = [];
-        pass = null;
+        passes = [];
         startLive();
       }
     }
@@ -500,14 +547,16 @@ export default function Sky() {
       paint();
       depth();
       meteors = [];
-      if (pass) {
-        const win = findWindow(pass);
-        if (!win) pass = null;
-        else {
-          [, pass.sOut] = win;
-          pass.s = Math.max(win[0], Math.min(pass.s, win[1]));
-        }
-      }
+      // A pass is framed against the window it started in, so each one has to
+      // be re-framed when the window changes shape, or dropped if it no
+      // longer crosses the view at all.
+      passes = passes.filter((q) => {
+        const win = findWindow(q);
+        if (!win) return false;
+        [, q.sOut] = win;
+        q.s = Math.max(win[0], Math.min(q.s, win[1]));
+        return true;
+      });
       startLive();
     }
 

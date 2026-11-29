@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf8"><title>Render sky-craft.webp</title>
+<!--
+  Regenerates public/sky-craft.webp, the spacecraft the page's sky flies past.
+
+  The sprites are rendered from src/engine/shipModels.js itself, not from a
+  copy of it, so the craft in the portfolio sky and the craft in the mining
+  simulator cannot drift apart. Re-run this whenever the models change.
+
+  To run:  npx serve .      (or any static server at the project root)
+           open http://localhost:3000/scripts/render-sky-craft.html
+           click the download link, and replace public/sky-craft.webp
+-->
+<style>body{margin:0;background:#101820;color:#e6edf7;font:14px system-ui;padding:24px}img{background:#0a1628;display:block;margin:16px 0;border:1px solid #2a3a52}a{color:#c8a96e}</style>
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { buildShip, installEnvironment } from "../src/engine/shipModels.js";
+
+const CELL = 192;
+const SHIPS = ["osiris-rex", "hayabusa2", "psyche", "vestri"];
+
+const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+r.setPixelRatio(1);
+r.setSize(CELL, CELL, false);
+r.setClearAlpha(0);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+r.toneMappingExposure = 1.1;
+const env = installEnvironment(r);
+
+const sheet = document.createElement("canvas");
+sheet.width = CELL * SHIPS.length;
+sheet.height = CELL;
+const sctx = sheet.getContext("2d");
+
+SHIPS.forEach((key, i) => {
+  const scene = new THREE.Scene();
+  const sun = new THREE.DirectionalLight(0xfff5e0, 2.8);
+  sun.position.set(14, 16, 10);
+  scene.add(sun);
+  scene.add(new THREE.AmbientLight(0x20304a, 1.1));
+
+  const ship = buildShip(key, { environment: env });
+  // Viewed from above the orbital plane, so both solar wings show their
+  // cells. The page rotates the sprite to the heading, so the craft is
+  // drawn once and turned in two dimensions.
+  ship.rotation.set(0, 0, 0);
+  scene.add(ship);
+
+  const box = new THREE.Box3().setFromObject(ship);
+  const mid = box.getCenter(new THREE.Vector3());
+  ship.position.sub(mid);
+  const span = box.getSize(new THREE.Vector3()).length();
+
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+  const d = span * 1.5;
+  cam.position.set(d * 0.22, d * 0.82, d * 0.52);
+  cam.lookAt(0, 0, 0);
+  r.render(scene, cam);
+  sctx.drawImage(r.domElement, i * CELL, 0);
+});
+
+const webp = sheet.toDataURL("image/webp", 0.9);
+window.__sheet = webp;
+window.__ready = true;
+
+const img = new Image();
+img.src = webp;
+document.body.append(
+  Object.assign(document.createElement("p"), {
+    textContent: `${SHIPS.length} craft, ${CELL}px each, ${Math.round(webp.length * 0.75 / 1024)} kB as webp`,
+  }),
+  img,
+);
+const a = document.createElement("a");
+a.href = webp;
+a.download = "sky-craft.webp";
+a.textContent = "Download sky-craft.webp, then replace public/sky-craft.webp";
+document.body.append(a);
+</script>
