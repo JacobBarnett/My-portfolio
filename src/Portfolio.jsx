@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import Orrery from "./hero/Orrery";
 import "./Portfolio.css";
 
 // Every project lives in this repository except the debt tracker, which has
@@ -41,6 +42,7 @@ export default function Portfolio() {
 
       {/* HERO */}
       <section id="hero" className="hero-section port-section">
+        <Orrery />
         <div className="hero-inner">
           <span className="hero-tag">Open to full time roles</span>
           <h1 className="hero-h1">
@@ -76,6 +78,23 @@ export default function Portfolio() {
             browser
             <span className="hero-feature-arrow">→</span>
           </a>
+          <p className="hero-orbit-hint">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#c8a96e"
+              strokeWidth="1.6"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3" />
+              <ellipse cx="12" cy="12" rx="10" ry="4.2" />
+            </svg>
+            <span>
+              <b>Six projects</b> are in orbit here — click one to read it
+            </span>
+          </p>
         </div>
         <div className="scroll-indicator">
           <span>Scroll</span>

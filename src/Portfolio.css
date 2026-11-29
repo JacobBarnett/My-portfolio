@@ -90,21 +90,37 @@ body {
   position: relative;
   overflow: hidden;
 }
-.hero-section::after {
-  content: "";
-  position: absolute;
-  right: -10%;
-  top: 15%;
-  width: 600px;
-  height: 600px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  pointer-events: none;
-}
 .hero-inner {
-  max-width: 900px;
+  max-width: 560px;
   position: relative;
   z-index: 1;
+}
+/* the scroll cue has to clear the canvas behind it; it is already absolutely
+   positioned, so only the stacking order changes */
+.hero-section .scroll-indicator {
+  z-index: 1;
+}
+/* One line telling people the sky is clickable. Without it most will read the
+   orrery as decoration and never touch it. */
+.hero-orbit-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+  max-width: 520px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted);
+  opacity: 0;
+  animation: fadeUp 0.7s 0.85s ease forwards;
+}
+.hero-orbit-hint b {
+  color: var(--text);
+  font-weight: 500;
+}
+.hero-orbit-hint svg {
+  flex: none;
+  opacity: 0.85;
 }
 
 .hero-tag {
@@ -689,14 +705,16 @@ body {
     padding: 4rem 1.5rem;
   }
   .hero-section {
-    padding: 7rem 1.5rem 4rem;
+    /* the orrery takes the top of the frame, the copy sits under it */
+    align-items: flex-end;
+    padding: 44vh 1.5rem 4rem;
+  }
+  .hero-inner {
+    max-width: none;
   }
   .about-grid {
     grid-template-columns: 1fr;
     gap: 2.5rem;
-  }
-  .hero-section::after {
-    display: none;
   }
 }
 

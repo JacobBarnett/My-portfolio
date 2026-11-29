@@ -1,0 +1,271 @@
+/* The orrery fills the hero behind the copy. Everything here is positioned
+   against .orr, which the hero section stretches to its own box. */
+
+.orr {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.orr-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* The copy sits on the left, so the sky is pulled down under it. Without this
+   an orbit line crosses the paragraph and the text loses its ground. */
+.orr::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      130% 100% at 20% 50%,
+      rgba(10, 22, 40, 0.94) 0%,
+      rgba(10, 22, 40, 0.66) 32%,
+      rgba(10, 22, 40, 0) 58%
+    ),
+    radial-gradient(
+      120% 120% at 50% 120%,
+      rgba(6, 14, 27, 0.7),
+      rgba(6, 14, 27, 0) 55%
+    );
+}
+
+/* ── the hover peek ─────────────────────────────────────────────────── */
+.orr-peek {
+  position: absolute;
+  right: 2.5rem;
+  bottom: 2.5rem;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-width: 19rem;
+  padding: 0.85rem 1rem 0.9rem;
+  background: rgba(8, 18, 34, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 18px 50px -20px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  animation: orrIn 0.22s ease both;
+}
+.orr-peek-stack {
+  font-size: 0.62rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.orr-peek-name {
+  font-family: "DM Serif Display", serif;
+  font-size: 1.08rem;
+  line-height: 1.2;
+  color: var(--text);
+}
+.orr-peek-go {
+  font-size: 0.72rem;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+
+/* ── the description box ────────────────────────────────────────────── */
+.orr-panel {
+  position: absolute;
+  right: 2.5rem;
+  bottom: 2.5rem;
+  z-index: 3;
+  width: min(24rem, calc(100% - 5rem));
+  padding: 1.5rem 1.6rem 1.4rem;
+  background: rgba(8, 18, 34, 0.94);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 28px 70px -24px rgba(0, 0, 0, 0.95);
+  animation: orrIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.orr-close {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.7rem;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
+}
+.orr-close:hover {
+  color: var(--text);
+  background: rgba(200, 169, 110, 0.12);
+}
+.orr-panel-stack {
+  display: block;
+  font-size: 0.64rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--accent);
+  padding-right: 2rem;
+}
+.orr-panel-name {
+  font-family: "DM Serif Display", serif;
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.15;
+  color: var(--text);
+  margin: 0.5rem 0 0.7rem;
+  padding-right: 1.5rem;
+}
+.orr-panel-blurb {
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 0;
+}
+.orr-panel-data {
+  display: flex;
+  gap: 1.1rem;
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(200, 169, 110, 0.14);
+  font-size: 0.67rem;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.orr-panel-data b {
+  color: var(--text);
+  font-weight: 500;
+}
+.orr-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 1.1rem;
+  flex-wrap: wrap;
+}
+.orr-open {
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  color: #0a1628;
+  background: var(--accent);
+  padding: 0.7rem 1.2rem;
+  border-radius: 3px;
+  border: 1px solid var(--accent);
+  transition: transform 0.25s, box-shadow 0.25s;
+}
+.orr-open:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -12px rgba(200, 169, 110, 0.8);
+}
+.orr-back {
+  font-family: "DM Sans", sans-serif;
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: none;
+  border: none;
+  padding: 0.4rem 0;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+  transition: color 0.2s, border-color 0.2s;
+}
+.orr-back:hover {
+  color: var(--accent);
+  border-bottom-color: rgba(200, 169, 110, 0.4);
+}
+
+/* ── keyboard and screen-reader route out of the canvas ─────────────── */
+.orr-srnav {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+}
+.orr-srnav:focus-within {
+  left: 3rem;
+  top: auto;
+  bottom: 1.5rem;
+  z-index: 5;
+  display: flex;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  padding: 0.8rem;
+  background: rgba(6, 14, 27, 0.96);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.orr-srnav a {
+  font-size: 0.8rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+.orr-srnav a:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@keyframes orrIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── phones: the system takes the top, the copy sits under it ───────── */
+@media (max-width: 860px) {
+  .orr::after {
+    background: linear-gradient(
+      to bottom,
+      rgba(10, 22, 40, 0.2) 0%,
+      rgba(10, 22, 40, 0.1) 34%,
+      rgba(10, 22, 40, 0.93) 58%,
+      rgba(10, 22, 40, 0.97) 100%
+    );
+  }
+  .orr-peek {
+    left: 1.25rem;
+    right: 1.25rem;
+    bottom: 1.25rem;
+    max-width: none;
+  }
+  .orr-panel {
+    left: 1rem;
+    right: 1rem;
+    bottom: 1rem;
+    width: auto;
+    padding: 1.3rem 1.3rem 1.2rem;
+  }
+  .orr-panel-blurb {
+    font-size: 0.82rem;
+  }
+  .orr-srnav:focus-within {
+    left: 1rem;
+    right: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orr-peek,
+  .orr-panel {
+    animation: none;
+  }
+  .orr-open:hover {
+    transform: none;
+  }
+}
