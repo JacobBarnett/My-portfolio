@@ -3,6 +3,12 @@
 Why the agent tools compute what they compute. Read `CLAUDE.md` for the design
 principle this document exists to defend.
 
+> `AMD.jsx` and the asteroid browser it powered were removed from the site
+> once the Rust engine superseded them. The critique of that file below is
+> kept as written: it is the argument the engine was built to answer, and
+> rewriting it would throw away the reasoning. Read it as history. The file
+> itself is in the git history if you need it.
+
 ## The problem with the delta v we had
 
 `MissionState::transfer_delta_v` in `mining-physics/src/lib.rs` models a

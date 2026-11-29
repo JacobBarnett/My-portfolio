@@ -62,9 +62,9 @@ export default function Portfolio() {
               Get in Touch
             </a>
           </div>
-          {/* The simulator was reachable only by clicking through the
-              asteroid browser, which nobody does in the minute they spend
-              here. It is the best thing on the site, so it gets a door. */}
+          {/* The best thing on the site, and otherwise four cards down a
+              list nobody reaches in the minute they spend here. It gets a
+              door of its own. */}
           <a
             className="hero-feature-link"
             href="/mining"
@@ -386,43 +386,9 @@ export default function Portfolio() {
               </div>
             </div>
 
-            {/* Asteroid Mining Dashboard */}
-            <div className="project-card reveal">
-              <div className="project-number">05</div>
-              <div className="project-tag">
-                React · Three.js · NASA JPL · Serverless
-              </div>
-              <h3 className="project-title">Asteroid Mining Dashboard</h3>
-              <p className="project-desc">
-                The target browser that feeds the simulator. It pulls sixty
-                real near-Earth asteroids from NASA's JPL Close Approach API
-                through a serverless proxy, draws their orbits in 3D, and
-                filters them by delta v and diameter. Send a target through and
-                it opens in the simulator ready to plan.
-              </p>
-              <div className="project-links">
-                <a
-                  href="/asteroids"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="project-link project-link--primary"
-                >
-                  Launch App →
-                </a>
-                <a
-                  href={REPO + "/blob/main/src/AMD.jsx"}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="project-link"
-                >
-                  Source →
-                </a>
-              </div>
-            </div>
-
             {/* Debt Settlement Tracker */}
             <div className="project-card reveal">
-              <div className="project-number">06</div>
+              <div className="project-number">05</div>
               <div className="project-tag">
                 React · TypeScript · PHP / Laravel · Go · MySQL
               </div>

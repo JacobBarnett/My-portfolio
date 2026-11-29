@@ -4,7 +4,6 @@ import TicTacToe from "./TicTacToe";
 import ConnectFour from "./ConnectFour";
 import TeslaUI from "./TeslaUI";
 import RoboTaxi from "./RoboTaxi";
-import AMD from "./AMD";
 import AMDS from "./AMDS";
 
 function App() {
@@ -17,7 +16,6 @@ function App() {
         <Route path="/tesla" element={<TeslaUI />} />
         <Route path="/callback" element={<TeslaUI />} />
         <Route path="/robotaxi" element={<RoboTaxi />} />
-        <Route path="/asteroids" element={<AMD />} />
         <Route path="/mining" element={<AMDS />} />
       </Routes>
     </BrowserRouter>

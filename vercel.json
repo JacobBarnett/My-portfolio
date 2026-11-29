@@ -1,7 +1,6 @@
 {
   "rewrites": [
     { "source": "/", "destination": "/index.html" },
-    { "source": "/asteroids", "destination": "/index.html" },
     { "source": "/mining", "destination": "/index.html" },
     { "source": "/tesla", "destination": "/index.html" },
     { "source": "/callback", "destination": "/index.html" },
