@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import { useNavigate } from "react-router-dom";
 
 import { ask } from "./engine/call.mjs";
-import { buildShip, setThrust, disposeShip } from "./engine/shipModels";
+import { buildShip, setThrust, disposeShip, installEnvironment } from "./engine/shipModels";
 import { PHASE_SEQUENCE } from "./flight/phases.mjs";
 import { stateAt, totalDays, isPlayable, phaseLogLine } from "./flight/playback.mjs";
 import ShipPicker from "./components/ShipPicker";
@@ -41,6 +41,7 @@ const FILTERS = [
 export default function AMDS() {
   const mountRef = useRef(null);
   const rendererRef = useRef(null);
+  const shipEnvRef = useRef(null);
   const frameRef = useRef(null);
   const sceneRef = useRef(null);
   const cameraRef = useRef(null);
@@ -193,6 +194,10 @@ export default function AMDS() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.1;
+    // A reflection probe for the ships. Built once, from the renderer, and
+    // handed to buildShip rather than hung on the scene, so the asteroid is
+    // lit exactly as it was.
+    shipEnvRef.current = installEnvironment(renderer);
     mount.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
@@ -351,7 +356,10 @@ export default function AMDS() {
       disposeShip(previous);
     }
 
-    const mesh = buildShip(ship.model, { dryMassTons: ship.dry_mass_tons });
+    const mesh = buildShip(ship.model, {
+      dryMassTons: ship.dry_mass_tons,
+      environment: shipEnvRef.current,
+    });
     mesh.position.set(0, 0.5, 4);
     scene.add(mesh);
     shipRef.current = mesh;
