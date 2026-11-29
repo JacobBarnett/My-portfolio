@@ -563,8 +563,12 @@ export default function Orrery() {
       /* paint */
       ctx.globalCompositeOperation = "source-over";
       ctx.globalAlpha = 1;
-      ctx.fillStyle = "#0a1628";
-      ctx.fillRect(0, 0, S.W, S.H);
+      // Cleared rather than filled. The page's own sky sits behind this
+      // canvas and carries the meteors and the satellite across the whole
+      // page, so painting an opaque ground here would blank them out for the
+      // entire first screen. The body behind is the same colour this used to
+      // fill with, so nothing else changes.
+      ctx.clearRect(0, 0, S.W, S.H);
 
       if (S.stars) {
         ctx.drawImage(S.stars, -STAR_PAD - S.parX * 14, -STAR_PAD - S.parY * 11, S.starW, S.starH);

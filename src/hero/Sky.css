@@ -9,3 +9,10 @@
   pointer-events: none;
   display: block;
 }
+
+/* The live layer carries only what moves, so the star field underneath is
+   never repainted. Same stacking level, later in the document, so it paints
+   on top of the field and still under every word on the page. */
+.sky-live {
+  will-change: opacity;
+}
