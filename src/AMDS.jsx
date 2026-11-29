@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
 import { ask } from "./engine/call.mjs";
 import { buildShip, setThrust, disposeShip } from "./engine/shipModels";
 import { PHASE_SEQUENCE } from "./flight/phases.mjs";
 import { stateAt, totalDays, isPlayable, phaseLogLine } from "./flight/playback.mjs";
 import ShipPicker from "./components/ShipPicker";
+import { rockFor } from "./rock/styles.mjs";
+import { buildRockGeometry, detailForViewport } from "./rock/mesh.js";
 import "./AMDS.css";
 
 // Phase colours are shared with the playback module so the badge, the strip and
@@ -48,7 +50,6 @@ export default function AMDS() {
   const asteroidMeshRef = useRef(null);
   const phaseRef = useRef(null);
 
-  const location = useLocation();
   const navigate = useNavigate();
 
   // ── What the engine told us ──
@@ -81,6 +82,7 @@ export default function AMDS() {
   // caught and the scene can be rebuilt. Bumping sceneKey does that.
   const [sceneKey, setSceneKey] = useState(0);
   const [viewportLost, setViewportLost] = useState(false);
+  const [ignoreRotate, setIgnoreRotate] = useState(false);
 
   const addLog = useCallback((msg) => {
     setLog((prev) => {
@@ -128,23 +130,6 @@ export default function AMDS() {
       live = false;
     };
   }, []);
-
-  // ── A target handed over from the asteroid browser at /asteroids ──
-  useEffect(() => {
-    const wanted = location.state?.asteroid?.name;
-    if (!wanted || !rocks) return;
-    const needle = wanted.toLowerCase();
-    const hit = rocks.find(
-      (r) =>
-        r.name?.toLowerCase().includes(needle) ||
-        needle.includes((r.des ?? "").toLowerCase()) ||
-        needle.includes((r.name ?? "").toLowerCase()),
-    );
-    if (hit) {
-      setAsteroidId(hit.id);
-      addLog(`Target ${hit.name} carried over from the browser.`);
-    }
-  }, [location.state, rocks, addLog]);
 
   // ── Keep the haul inside the hold ──
   useEffect(() => {
@@ -240,45 +225,17 @@ export default function AMDS() {
     scene.add(sunLight);
     scene.add(new THREE.AmbientLight(0x0a0f1a, 0.8));
 
-    // The rock. Its shape is decoration: one of five lumpy presets. The
-    // numbers about it all come from the engine, never from this mesh.
-    const asteroidPresets = [
-      { lumpScale: [2.1, 1.8, 2.5, 2.2, 1.9, 2.4], lumpAmp: [0.35, 0.28, 0.22], noise: 0.06, color: 0x999980 },
-      { lumpScale: [3.2, 2.8, 3.5, 3.1, 2.9, 3.3], lumpAmp: [0.12, 0.1, 0.08], noise: 0.12, color: 0x888878 },
-      { lumpScale: [1.4, 1.2, 1.8, 1.5, 1.3, 1.6], lumpAmp: [0.45, 0.38, 0.3], noise: 0.05, color: 0xaaa890 },
-      { lumpScale: [1.0, 3.5, 1.2, 3.8, 1.1, 3.6], lumpAmp: [0.55, 0.15, 0.12], noise: 0.07, color: 0x777768 },
-      { lumpScale: [2.8, 2.2, 2.5, 2.9, 2.3, 2.7], lumpAmp: [0.2, 0.18, 0.22], noise: 0.15, color: 0x666658 },
-    ];
-    const preset = asteroidPresets[Math.floor(Math.random() * asteroidPresets.length)];
-    const astGeo = new THREE.SphereGeometry(1.4, 128, 128);
-    const pos = astGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      const lump1 = Math.sin(x * preset.lumpScale[0]) * Math.cos(y * preset.lumpScale[1]) * preset.lumpAmp[0];
-      const lump2 = Math.sin(y * preset.lumpScale[2]) * Math.cos(z * preset.lumpScale[3]) * preset.lumpAmp[1];
-      const lump3 = Math.sin(z * preset.lumpScale[4]) * Math.cos(x * preset.lumpScale[5]) * preset.lumpAmp[2];
-      const noise = (Math.random() - 0.5) * preset.noise;
-      const scale = 1 + lump1 + lump2 + lump3 + noise;
-      pos.setXYZ(i, x * scale, y * scale, z * scale);
-    }
-    astGeo.computeVertexNormals();
-
-    const astLoader = new THREE.TextureLoader();
-    const astTexture = astLoader.load(
-      "https://cdn.jsdelivr.net/gh/mrdoob/three.js@r128/examples/textures/planets/moon_1024.jpg",
-    );
+    // The rock.
+    //
+    // Its shape is representative, not measured: none of these fifty targets
+    // has a published shape model, so the geometry is generated and seeded
+    // from the designation rather than borrowed from a body that was visited.
+    // The same asteroid is therefore always the same rock. What it is made of
+    // is not invented: the finish comes from the composition class and the
+    // brightness from the measured albedo where there is one.
     const astMesh = new THREE.Mesh(
-      astGeo,
-      new THREE.MeshStandardMaterial({
-        map: astTexture,
-        bumpMap: astTexture,
-        bumpScale: 1.2,
-        roughness: 1.0,
-        metalness: 0.05,
-        color: preset.color,
-      }),
+      new THREE.BufferGeometry(),
+      new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, roughness: 0.95, metalness: 0.05 }),
     );
     scene.add(astMesh);
     asteroidMeshRef.current = astMesh;
@@ -315,14 +272,23 @@ export default function AMDS() {
     };
     animate();
 
+    // A phone turning sideways does not reliably give a useful window resize:
+    // the event lands before the new layout has settled, and the viewport also
+    // changes size when the window did not, which is what the sidebars do.
+    // Watching the element itself catches both. A zero size is skipped because
+    // dividing by it hands the camera a projection matrix it never recovers
+    // from, and in portrait the viewport really is zero wide.
     const onResize = () => {
       const w = mount.clientWidth;
       const h = mount.clientHeight;
+      if (!w || !h) return;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(w, h);
     };
-    window.addEventListener("resize", onResize);
+    const resizeObserver = new ResizeObserver(onResize);
+    resizeObserver.observe(mount);
 
     // Calling preventDefault is what makes a restore possible at all. Without
     // it the browser never offers the context back.
@@ -344,7 +310,7 @@ export default function AMDS() {
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
       controls.dispose();
-      window.removeEventListener("resize", onResize);
+      resizeObserver.disconnect();
       // dispose alone leaves the GPU context alive until it is collected, so
       // a double mount or a hot reload quietly leaks one every time. This
       // hands it back immediately.
@@ -357,6 +323,22 @@ export default function AMDS() {
       asteroidMeshRef.current = null;
     };
   }, [sceneKey]);
+
+  // Resculpt whenever the target changes. The mesh object itself is kept, not
+  // replaced, because the ship gets parented to it while it is attached and
+  // swapping it out from under that would drop the ship into open space.
+  useEffect(() => {
+    const mesh = asteroidMeshRef.current;
+    if (!mesh) return;
+    const rock = rockFor(asteroid ?? {});
+    const detail = detailForViewport(typeof window === "undefined" ? 1200 : window.innerWidth);
+    const built = buildRockGeometry(rock, detail);
+    mesh.geometry.dispose();
+    mesh.geometry = built.geometry;
+    mesh.material.roughness = built.material.roughness;
+    mesh.material.metalness = built.material.metalness;
+    mesh.material.needsUpdate = true;
+  }, [asteroid, sceneKey]);
 
   // ── Swap the ship in the viewport when a different one is picked ──
   useEffect(() => {
@@ -610,94 +592,105 @@ export default function AMDS() {
       <div className="amds-main">
         {/* LEFT: what to fly, where to, and how much */}
         <div className="amds-sidebar">
-          {engineError && <div className="amds-ship-error">{engineError}</div>}
+          {/* Everything above the controls scrolls; the controls do not. The
+              ship detail alone is tall enough to push Launch and Abort off the
+              bottom of a 900px laptop, and a phone held sideways has no room
+              to spare at all. */}
+          <div className="amds-sidebar-scroll">
+            {engineError && <div className="amds-ship-error">{engineError}</div>}
 
-          <div className="amds-section" style={{ paddingBottom: "0.5rem" }}>
-            <span className="amds-section-label">
-              Target {rocks && <span className="amds-rust-note">({visible.length} of {rocks.length})</span>}
-            </span>
-            <div className="amds-filters">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  className={"amds-filter" + (filter === f.id ? " amds-filter-on" : "")}
-                  onClick={() => setFilter(f.id)}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <div className="amds-target-list">
-              {visible.map((r) => (
-                <div
-                  key={r.id}
-                  className="amds-target-item"
-                  onClick={() => !flying && setAsteroidId(r.id)}
-                  style={{
-                    cursor: flying ? "not-allowed" : "pointer",
-                    background:
-                      asteroidId === r.id ? "rgba(104,211,145,0.1)" : "rgba(255,255,255,0.02)",
-                    border: `1px solid ${asteroidId === r.id ? "rgba(104,211,145,0.35)" : "rgba(104,211,145,0.06)"}`,
-                    opacity: flying && asteroidId !== r.id ? 0.4 : 1,
-                  }}
-                >
-                  <div className="amds-target-header">
-                    <span className="amds-target-name">{r.name}</span>
-                    <span className="amds-target-type">{r.composition_class}</span>
-                  </div>
-                  <div className="amds-target-meta">
-                    {r.delta_v_km_s} km/s · {r.round_trip_days} days
-                    {r.diameter_m ? ` · ${Math.round(r.diameter_m)} m` : ""}
-                    <span className="amds-src-tag">{sourceWord(r.composition_source)}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="amds-section" style={{ paddingBottom: "0.5rem" }}>
-            <span className="amds-section-label">Ship</span>
-            <ShipPicker shipId={shipId} onPick={setShipId} disabled={flying} />
-          </div>
-
-          <div className="amds-section" style={{ paddingBottom: "0.5rem" }}>
-            <span className="amds-section-label">
-              Haul <span className="amds-rust-note">(Rust checks it)</span>
-            </span>
-            {hold == null ? (
-              <div className="amds-dv-warning">
-                This ship does not publish a hold size, so there is nothing to plan.
+            <div className="amds-section" style={{ paddingBottom: "0.5rem" }}>
+              <span className="amds-section-label">
+                Target {rocks && <span className="amds-rust-note">({visible.length} of {rocks.length})</span>}
+              </span>
+              <div className="amds-filters">
+                {FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    className={"amds-filter" + (filter === f.id ? " amds-filter-on" : "")}
+                    onClick={() => setFilter(f.id)}
+                  >
+                    {f.label}
+                  </button>
+                ))}
               </div>
-            ) : hold === 0 ? (
-              <div className="amds-dv-warning">
-                {ship?.name} has no hold at all. It can fly, it just cannot bring anything back.
+              <div className="amds-target-list">
+                {visible.map((r) => (
+                  <div
+                    key={r.id}
+                    className="amds-target-item"
+                    onClick={() => !flying && setAsteroidId(r.id)}
+                    style={{
+                      cursor: flying ? "not-allowed" : "pointer",
+                      background:
+                        asteroidId === r.id ? "rgba(104,211,145,0.1)" : "rgba(255,255,255,0.02)",
+                      border: `1px solid ${asteroidId === r.id ? "rgba(104,211,145,0.35)" : "rgba(104,211,145,0.06)"}`,
+                      opacity: flying && asteroidId !== r.id ? 0.4 : 1,
+                    }}
+                  >
+                    <div className="amds-target-header">
+                      <span className="amds-target-name">{r.name}</span>
+                      <span className="amds-target-class">
+                        <span className="amds-target-type">{r.composition_class}</span>
+                        {/* How the class was arrived at belongs beside the class
+                            itself. On the line below it was the one thing too
+                            many and wrapped every row onto a third line. */}
+                        <span className="amds-src-tag">{sourceWord(r.composition_source)}</span>
+                      </span>
+                    </div>
+                    <div className="amds-target-meta">
+                      {`${r.delta_v_km_s}\u00a0km/s · ${r.round_trip_days}\u00a0days`}
+                      {r.diameter_m ? ` · ${Math.round(r.diameter_m)}\u00a0m` : ""}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ) : (
-              <>
-                <div className="amds-slider-row">
-                  <div className="amds-slider-header">
-                    <span className="amds-slider-label">Tons to bring home</span>
-                    <span className="amds-slider-val">{formatTons(tonnage)}</span>
-                  </div>
-                  <input
-                    type="range"
-                    className="amds-slider"
-                    min={hold / 1000}
-                    max={hold}
-                    step={hold / 1000}
-                    value={Math.min(tonnage, hold)}
-                    disabled={flying}
-                    onChange={(e) => setTonnage(parseFloat(e.target.value))}
-                  />
-                  <div className="amds-slider-ends">
-                    <span>{formatTons(hold / 1000)}</span>
-                    <span>hold {formatTons(hold)}</span>
-                  </div>
-                </div>
+            </div>
 
-                {check && <Feasibility check={check} />}
-              </>
-            )}
+            <div className="amds-section" style={{ paddingBottom: "0.5rem" }}>
+              <span className="amds-section-label">Ship</span>
+              <ShipPicker shipId={shipId} onPick={setShipId} disabled={flying} />
+            </div>
+
+            <div className="amds-section" style={{ paddingBottom: "0.5rem" }}>
+              <span className="amds-section-label">
+                Haul <span className="amds-rust-note">(Rust checks it)</span>
+              </span>
+              {hold == null ? (
+                <div className="amds-dv-warning">
+                  This ship does not publish a hold size, so there is nothing to plan.
+                </div>
+              ) : hold === 0 ? (
+                <div className="amds-dv-warning">
+                  {ship?.name} has no hold at all. It can fly, it just cannot bring anything back.
+                </div>
+              ) : (
+                <>
+                  <div className="amds-slider-row">
+                    <div className="amds-slider-header">
+                      <span className="amds-slider-label">Tons to bring home</span>
+                      <span className="amds-slider-val">{formatTons(tonnage)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      className="amds-slider"
+                      min={hold / 1000}
+                      max={hold}
+                      step={hold / 1000}
+                      value={Math.min(tonnage, hold)}
+                      disabled={flying}
+                      onChange={(e) => setTonnage(parseFloat(e.target.value))}
+                    />
+                    <div className="amds-slider-ends">
+                      <span>{formatTons(hold / 1000)}</span>
+                      <span>hold {formatTons(hold)}</span>
+                    </div>
+                  </div>
+
+                  {check && <Feasibility check={check} />}
+                </>
+              )}
+            </div>
           </div>
 
           <div className="amds-launch-area">
@@ -903,9 +896,17 @@ export default function AMDS() {
             ))}
           </div>
 
+          {/* Both wordings ship and CSS shows whichever suits the pointer.
+              A phone has nothing to scroll with, and telling someone to scroll
+              when they cannot is worse than saying nothing. */}
           <div className="amds-hints">
             {["Drag to rotate", "Scroll to zoom"].map((t) => (
-              <span key={t} className="amds-hint">
+              <span key={t} className="amds-hint amds-hint-mouse">
+                {t}
+              </span>
+            ))}
+            {["Drag to rotate", "Pinch to zoom"].map((t) => (
+              <span key={t} className="amds-hint amds-hint-touch">
                 {t}
               </span>
             ))}
@@ -979,6 +980,32 @@ export default function AMDS() {
           </div>
         </div>
       </div>
+
+      {/* Portrait on a phone has no layout worth showing. Three fixed columns
+          inside 390px leave the 3D viewport exactly 0px wide, and a stacked
+          version of this is not what anyone wants to be handed across a table.
+          So ask for the rotation instead. A media query decides when this is
+          visible; the dismiss exists for the one person whose rotation lock
+          is on and who would otherwise be stuck looking at a sign. */}
+      {!ignoreRotate && (
+        <div className="amds-rotate">
+          <svg className="amds-rotate-icon" viewBox="0 0 90 70" aria-hidden="true">
+            <rect x="4" y="2" width="26" height="44" rx="4.5" />
+            <rect x="38" y="11" width="44" height="26" rx="4.5" />
+            <path className="amds-rotate-arc" d="M8 55q36 14 70 -8" />
+            <polyline className="amds-rotate-arc" points="71,49 78,47 77,55" />
+          </svg>
+          <div className="amds-rotate-title">Turn your phone sideways</div>
+          <p className="amds-rotate-copy">
+            This one is built wide: the fleet on the left, the model in the middle
+            and the engine&rsquo;s numbers on the right, all at once. Landscape is
+            the only way it fits.
+          </p>
+          <button className="amds-rotate-dismiss" onClick={() => setIgnoreRotate(true)}>
+            Show it anyway
+          </button>
+        </div>
+      )}
     </div>
   );
 }

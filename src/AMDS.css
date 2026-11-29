@@ -5,8 +5,12 @@
 }
 
 .amds-root {
-  width: 100vw;
+  /* 100vw counts the scrollbar gutter and overflows by it; 100vh does not
+     notice a phone's address bar sliding away, so the bottom of the page sits
+     under it. 100% and 100dvh are the same numbers without either fault. */
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
   background: #030608;
   display: flex;
   flex-direction: column;
@@ -20,7 +24,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.6rem 1.5rem;
+  gap: 1rem;
+  padding: 0.6rem clamp(0.7rem, 1.6vw, 1.5rem);
   background: rgba(3, 6, 8, 0.98);
   border-bottom: 1px solid rgba(104, 211, 145, 0.15);
   flex-shrink: 0;
@@ -29,12 +34,16 @@
 .amds-topbar-left {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: clamp(0.5rem, 1.2vw, 1rem);
+  /* Without this the title refuses to shrink and shoves the figures into a
+     second line, which is how the bar ends up three rows tall. */
+  min-width: 0;
 }
 
 .amds-topbar-right {
   display: flex;
-  gap: 2rem;
+  gap: clamp(0.85rem, 2.2vw, 2rem);
+  flex-shrink: 0;
 }
 
 .amds-btn-back {
@@ -73,6 +82,9 @@
   font-size: 0.95rem;
   color: #90cdf4;
   letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .amds-phase-badge {
@@ -100,11 +112,14 @@
   letter-spacing: 0.15em;
   text-transform: uppercase;
   color: rgba(104, 211, 145, 0.5);
+  white-space: nowrap;
 }
 
 .amds-stat-val {
   font-size: 0.95rem;
   font-family: "DM Serif Display", serif;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .amds-stat-val.ok {
   color: #68d391;
@@ -127,8 +142,18 @@
   border-right: 1px solid rgba(104, 211, 145, 0.1);
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  overflow: hidden;
   flex-shrink: 0;
+}
+
+/* The lists scroll inside here. min-height is what actually allows it: a
+   flex child defaults to min-height:auto and grows to its content instead
+   of scrolling, which is why margin-top:auto on the controls below never
+   pinned anything. */
+.amds-sidebar-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .amds-section {
@@ -168,6 +193,9 @@
   font-size: 0.75rem;
   color: #e8edf5;
   font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .amds-target-type {
@@ -179,6 +207,16 @@
   font-size: 0.62rem;
   color: #8892a4;
   margin-top: 0.15rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.amds-target-class {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
 }
 
 /* Sliders */
@@ -238,8 +276,10 @@
 
 /* Launch area */
 .amds-launch-area {
+  flex: 0 0 auto;
   padding: 0.9rem;
-  margin-top: auto;
+  border-top: 1px solid rgba(104, 211, 145, 0.14);
+  background: rgba(3, 6, 8, 0.98);
 }
 
 .amds-btn {
@@ -285,6 +325,12 @@
 .amds-viewport {
   flex: 1;
   position: relative;
+  /* A flex item will not shrink below its content, and the content here is a
+     canvas three.js has sized in pixels. Without these the canvas left over
+     from the last layout props the whole dashboard open and pushes the right
+     panel off the screen. */
+  min-width: 0;
+  overflow: hidden;
 }
 
 .amds-canvas {
@@ -301,6 +347,13 @@
   flex-direction: column;
   gap: 6px;
   pointer-events: none;
+  /* A long ship name used to run straight under the fuel and ore panel in
+     the opposite corner. right: stops it at that panel's edge whatever the
+     strings happen to be, and max-width keeps it from sprawling on a wide
+     screen. Being over-constrained, right is what gives way, which is the
+     way round we want. */
+  right: 214px;
+  max-width: min(48%, 300px);
 }
 
 .amds-telemetry-title {
@@ -315,18 +368,23 @@
   display: flex;
   gap: 8px;
   align-items: center;
+  min-width: 0;
 }
 
 .amds-telemetry-key {
   font-size: 0.6rem;
   color: rgba(104, 211, 145, 0.45);
-  width: 65px;
+  flex: 0 0 65px;
 }
 
 .amds-telemetry-val {
   font-size: 0.68rem;
   color: #e8edf5;
   font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .amds-bars-overlay {
@@ -783,7 +841,6 @@
 }
 
 .amds-src-tag {
-  margin-left: 0.35rem;
   font-size: 0.5rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1017,4 +1074,246 @@
   border-radius: 4px;
   padding: 0.5rem 0.6rem;
   backdrop-filter: blur(4px);
+}
+
+
+/* ══════════════════════════════════════════════════════════════════════
+   Sizes other than a wide desktop.
+
+   The dashboard is three fixed columns, which is the right shape for it and
+   a shape that does not fold. What follows narrows it as far as it honestly
+   goes, and stops rather than pretend it works in portrait on a phone.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/* Two wordings for the same gesture. The mouse one is the default; the touch
+   one takes over wherever there is no mouse. */
+.amds-hint-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .amds-hint-mouse {
+    display: none;
+  }
+  .amds-hint-touch {
+    display: inline;
+  }
+
+  /* A finger needs a bigger target than a cursor. The ship and target rows
+     are already big enough; these two were not. */
+  .amds-filter {
+    min-height: 30px;
+  }
+  .amds-btn,
+  .amds-speed,
+  .amds-mode-btn {
+    min-height: 38px;
+  }
+  .amds-slider {
+    height: 28px;
+  }
+}
+
+/* A narrow window: give the model back the room the panels were taking. */
+@media (max-width: 1180px) {
+  .amds-sidebar {
+    width: 204px;
+  }
+  .amds-right-panel {
+    width: 214px;
+  }
+}
+
+/* A short viewport. A phone held sideways is about 390px tall, and so is a
+   laptop window someone has squashed; both want the same thing. */
+@media (max-height: 460px) {
+  .amds-topbar {
+    padding: 0.3rem 0.65rem;
+  }
+  .amds-title {
+    font-size: 0.78rem;
+  }
+  /* The phase is already the colour of the status dot and the badge is a
+     footnote about the engine. Neither earns a line on a phone. */
+  .amds-phase-badge,
+  .amds-wasm-badge {
+    display: none;
+  }
+  .amds-stat-val {
+    font-size: 0.76rem;
+  }
+  .amds-stat-label {
+    font-size: 0.52rem;
+  }
+  .amds-btn-back {
+    padding: 0.2rem 0.5rem;
+  }
+
+  .amds-sidebar {
+    width: 184px;
+  }
+  .amds-right-panel {
+    width: 182px;
+  }
+  .amds-section {
+    padding: 0.55rem 0.6rem;
+  }
+  .amds-launch-area {
+    padding: 0.5rem 0.6rem;
+  }
+  .amds-target-list {
+    max-height: 7.5rem;
+  }
+
+  .amds-viewport-lost {
+    padding: 1rem;
+  }
+  .amds-viewport-lost p {
+    font-size: 0.68rem;
+  }
+}
+
+/* The four overlays float in the corners of the 3D viewport, and there is
+   only room for all of them when that viewport is reasonably big. It is
+   short on a phone held sideways and narrow whenever the window is, and
+   either one is enough to make them sit on top of each other, so both
+   thresholds fire the same compact arrangement.
+
+   Ship, target and mission day are the ones that go: all three appear again
+   in the right panel and along the bottom strip, so nothing is lost, and the
+   corner they free up is where the gesture hints move to. */
+@media (max-height: 460px), (max-width: 860px) {
+  .amds-telemetry-overlay {
+    display: none;
+  }
+  .amds-hints {
+    top: 8px;
+    left: 8px;
+    bottom: auto;
+    transform: none;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .amds-bars-right {
+    width: 132px;
+    top: 8px;
+    right: 8px;
+    padding: 0.35rem 0.45rem;
+  }
+  .amds-strip-overlay {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    padding: 0.35rem 0.45rem;
+  }
+}
+
+/* ── Portrait on a phone ──────────────────────────────────────────────
+   Not a fallback layout: a sign. Measured in portrait at 390px, the two
+   side panels alone are 490px, so the 3D viewport computes to 0px wide and
+   the right panel hangs 100px off the screen. There is no arrangement of
+   this dashboard that reads well in a 390px column, and the gesture to fix
+   it takes a second, so ask for it.
+
+   Deliberately gated on a coarse pointer as well as the width: a desktop
+   window dragged narrow is portrait too, and nobody wants to be told to
+   rotate their monitor. 600px sits above the widest phone in portrait
+   (about 430px) and below the narrowest iPad (744px), which has the room
+   for the real layout and should never see this. */
+.amds-rotate {
+  display: none;
+}
+
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  .amds-rotate {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.9rem;
+    padding: 2rem 1.75rem;
+    text-align: center;
+    background: #030608;
+    font-family: "DM Sans", sans-serif;
+  }
+
+  .amds-rotate-icon {
+    width: 104px;
+    height: 81px;
+    fill: none;
+    stroke: rgba(104, 211, 145, 0.55);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .amds-rotate-arc {
+    stroke: #c8a96e;
+  }
+
+  .amds-rotate-title {
+    font-family: "DM Serif Display", serif;
+    font-size: 1.35rem;
+    color: #90cdf4;
+  }
+
+  .amds-rotate-copy {
+    margin: 0;
+    max-width: 24rem;
+    font-size: 0.82rem;
+    line-height: 1.65;
+    color: rgba(232, 237, 245, 0.6);
+  }
+
+  .amds-rotate-dismiss {
+    margin-top: 0.4rem;
+    min-height: 38px;
+    padding: 0.5rem 1.1rem;
+    background: none;
+    border: 1px solid rgba(104, 211, 145, 0.25);
+    border-radius: 4px;
+    color: rgba(104, 211, 145, 0.75);
+    font-family: "DM Sans", sans-serif;
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+}
+
+/* Someone who takes the escape hatch above gets a stacked version rather than
+   three columns crushed into a phone. Rotation lock is a real setting and it
+   reports portrait however the phone is actually being held, so the way out
+   has to lead somewhere. It is still the worse way to see this, which is why
+   the sign comes first. */
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+  .amds-main {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .amds-sidebar,
+  .amds-right-panel {
+    width: 100%;
+    flex-shrink: 0;
+    border-left: none;
+    border-right: none;
+    overflow: visible;
+  }
+  .amds-sidebar {
+    border-bottom: 1px solid rgba(104, 211, 145, 0.12);
+  }
+  .amds-right-panel {
+    border-top: 1px solid rgba(104, 211, 145, 0.12);
+  }
+  .amds-sidebar-scroll {
+    overflow: visible;
+  }
+
+  .amds-viewport {
+    flex: 0 0 auto;
+    height: 62vw;
+    min-height: 230px;
+  }
 }
