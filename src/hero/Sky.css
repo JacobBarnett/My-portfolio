@@ -1,0 +1,11 @@
+/* A negative z-index keeps the field above the page's own background colour
+   and below every section, card and word on top of it. */
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: block;
+}

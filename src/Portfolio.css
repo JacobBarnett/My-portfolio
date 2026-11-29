@@ -237,29 +237,61 @@ body {
   text-transform: uppercase;
   color: var(--accent);
   margin-bottom: 1rem;
-  display: block;
+  /* inline-flex, not flex: the contact section centres its children with
+     text-align, and a block-level flex container ignores that. */
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.section-label::before {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 7px;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    var(--accent) 0 1.4px,
+    transparent 1.5px
+  );
+  opacity: 0.85;
 }
 .section-title {
   font-family: "DM Serif Display", serif;
   font-size: clamp(2rem, 4vw, 3rem);
   line-height: 1.1;
   color: var(--text);
-  margin-bottom: 3rem;
+  margin-bottom: 2.5rem;
+}
+/* the rule under a heading is an orbit rather than a line */
+.section-title::after {
+  content: "";
+  display: block;
+  height: 24px;
+  margin-top: 1.4rem;
+  border: 1px solid rgba(200, 169, 110, 0.24);
+  border-radius: 50%;
 }
 
 /* ── ABOUT ── */
 .about-section {
-  background: var(--navy-mid);
+  /* translucent, so the star field reads through it */
+  background: rgba(17, 34, 64, 0.58);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
 .about-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5rem;
+  gap: 3.5rem;
   max-width: 1100px;
   margin: 0 auto;
   align-items: center;
+  background: rgba(17, 34, 64, 0.44);
+  border: 1px solid rgba(200, 169, 110, 0.13);
+  border-radius: 7px;
+  padding: 2.5rem;
 }
 .about-text p {
   color: var(--muted);
@@ -299,6 +331,17 @@ body {
   width: 3px;
   height: 100%;
   background: var(--accent);
+}
+.stat-card::after {
+  content: "";
+  position: absolute;
+  right: -30px;
+  bottom: -30px;
+  width: 72px;
+  height: 72px;
+  border: 1px solid rgba(200, 169, 110, 0.22);
+  border-radius: 50%;
+  pointer-events: none;
 }
 .stat-number {
   font-family: "DM Serif Display", serif;
@@ -368,7 +411,8 @@ body {
 
 /* ── PROJECTS ── */
 .projects-section {
-  background: var(--navy-mid);
+  /* translucent, so the star field reads through it */
+  background: rgba(17, 34, 64, 0.5);
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
@@ -518,7 +562,7 @@ body {
 
 /* ── GAMES ── */
 .games-section {
-  background: var(--navy);
+  background: rgba(10, 22, 40, 0.45);
   border-top: 1px solid var(--border);
 }
 .games-grid {
@@ -715,6 +759,7 @@ body {
   .about-grid {
     grid-template-columns: 1fr;
     gap: 2.5rem;
+    padding: 1.5rem 1.25rem;
   }
 }
 

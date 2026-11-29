@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import Orrery from "./hero/Orrery";
+import Sky from "./hero/Sky";
 import "./Portfolio.css";
 
 // Every project lives in this repository except the debt tracker, which has
@@ -28,6 +29,9 @@ export default function Portfolio() {
 
   return (
     <div className="portfolio-wrapper">
+      {/* The orrery's sky, carried down behind every section below it. */}
+      <Sky />
+
       {/* NAV */}
       <nav className="port-nav">
         <div className="nav-logo">JB</div>
