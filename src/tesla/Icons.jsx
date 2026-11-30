@@ -455,3 +455,89 @@ export const SentryIcon = svg(
     <path d="M2.6 12s3.6-6.6 9.4-6.6S21.4 12 21.4 12s-3.6 6.6-9.4 6.6S2.6 12 2.6 12Z" />
   </>,
 );
+
+/* ── gear rail, map chrome and turn-by-turn ───────────────────────── */
+
+export const ArrowUpIcon = svg(
+  <path d="M12 19V5M6.5 10.5 12 5l5.5 5.5" />,
+);
+
+export const ArrowDownIcon = svg(
+  <path d="M12 5v14M6.5 13.5 12 19l5.5-5.5" />,
+);
+
+export const CompassIcon = svg(
+  <>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m14.6 9.4-1.4 3.8-3.8 1.4 1.4-3.8z" />
+  </>,
+);
+
+export const SatelliteIcon = svg(
+  <>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M3.6 9.5h16.8M3.6 14.5h16.8" />
+    <path d="M12 3.5c2.2 2.4 3.3 5.3 3.3 8.5s-1.1 6.1-3.3 8.5c-2.2-2.4-3.3-5.3-3.3-8.5S9.8 5.9 12 3.5Z" />
+  </>,
+);
+
+export const PinIcon = svg(
+  <>
+    <path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10Z" />
+    <circle cx="12" cy="11" r="2.3" />
+  </>,
+);
+
+export const LocateIcon = svg(
+  <>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v3M12 19v3M22 12h-3M5 12H2" />
+  </>,
+);
+
+export const AlarmIcon = svg(
+  <>
+    <circle cx="12" cy="13" r="7" />
+    <path d="M12 9.6V13l2.2 1.4" />
+    <path d="M4.7 4.6 7 2.9M19.3 4.6 17 2.9" />
+  </>,
+);
+
+export const AirbagIcon = svg(
+  <>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m6.5 6.5 11 11" />
+    <path d="M9.6 14.4c0-2 1.1-3 2.4-3s2.4 1 2.4 3" />
+  </>,
+);
+
+export const TurnLeftIcon = svg(
+  <path d="M17 20v-7a4 4 0 0 0-4-4H7M11 5 7 9l4 4" />,
+);
+
+export const TurnRightIcon = svg(
+  <path d="M7 20v-7a4 4 0 0 1 4-4h6M13 5l4 4-4 4" />,
+);
+
+export const StraightIcon = svg(
+  <path d="M12 20V5M7.5 9.5 12 5l4.5 4.5" />,
+);
+
+export const UturnIcon = svg(
+  <path d="M7 20v-9a4.5 4.5 0 0 1 9 0v5M12.5 12.5 16 16l3.5-3.5" />,
+);
+
+export const ClockIcon = svg(
+  <>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.2V12l3.2 2" />
+  </>,
+);
+
+export const RouteIcon = svg(
+  <>
+    <circle cx="6" cy="18" r="2.4" />
+    <circle cx="18" cy="6" r="2.4" />
+    <path d="M8.4 18h4.4a3.2 3.2 0 0 0 0-6.4h-1.6a3.2 3.2 0 0 1 0-6.4h4.4" />
+  </>,
+);
