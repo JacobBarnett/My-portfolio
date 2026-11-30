@@ -2,6 +2,10 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import "./TeslaUI.css";
 import SpotifyPanel from "./SpotifyPanel";
 import TeslaModel3D from "./TeslaModel3D";
+import * as I from "./tesla/Icons";
+import {
+  ControlsPanel, ClimatePanel, EnergyApp, PhoneApp, CalendarApp, CameraApp, ToyboxApp,
+} from "./tesla/Panels";
 
 const CLIENT_ID = "235a98443cd04cc88e4cbe64c9badd7f";
 const REDIRECT_URI = "https://jacobbarnett.dev/callback";
@@ -20,18 +24,12 @@ const SCOPES = [
 function generateCodeVerifier() {
   const array = new Uint8Array(32);
   window.crypto.getRandomValues(array);
-  return btoa(String.fromCharCode(...array))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=/g, "");
+  return btoa(String.fromCharCode(...array)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 }
 async function generateCodeChallenge(verifier) {
   const data = new TextEncoder().encode(verifier);
   const digest = await window.crypto.subtle.digest("SHA-256", data);
-  return btoa(String.fromCharCode(...new Uint8Array(digest)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=/g, "");
+  return btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 }
 async function loginWithSpotify() {
   const verifier = generateCodeVerifier();
@@ -65,10 +63,7 @@ async function exchangeToken(code) {
   const data = await res.json();
   if (data.access_token) {
     localStorage.setItem("spotify_token", data.access_token);
-    localStorage.setItem(
-      "spotify_expires",
-      Date.now() + data.expires_in * 1000,
-    );
+    localStorage.setItem("spotify_expires", Date.now() + data.expires_in * 1000);
     localStorage.removeItem("spotify_verifier");
     return data.access_token;
   }
@@ -79,19 +74,11 @@ async function spotifyFetch(endpoint, options = {}) {
   if (!token) return null;
   const res = await fetch(`https://api.spotify.com/v1${endpoint}`, {
     ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...options.headers },
   });
   if (res.status === 204 || res.status === 202) return {};
   if (!res.ok) return null;
-  try {
-    return await res.json();
-  } catch {
-    return {};
-  }
+  try { return await res.json(); } catch { return {}; }
 }
 
 function useClock() {
@@ -115,748 +102,506 @@ function waitForSize(el, maxMs = 3000) {
   });
 }
 
-function MainMap({ destination, dayMode }) {
+/* ───────────────────────────── the map ─────────────────────────────── */
+
+// OpenStreetMap's own tiles, which need no key. The previous provider began
+// returning "API KEY REQUIRED" stamped onto every tile, which is what the
+// map had become. There is no free keyless dark basemap worth having, so the
+// night look is a filter over the standard tiles instead.
+const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const ATTRIB = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
+function MainMap({ destination, dayMode, rainbow }) {
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
-  const markerRef = useRef(null);
   const routeRef = useRef(null);
   const initialized = useRef(false);
 
   useEffect(() => {
-    if (!document.getElementById("leaflet-css")) {
-      const link = document.createElement("link");
-      link.id = "leaflet-css";
-      link.rel = "stylesheet";
-      link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-      document.head.appendChild(link);
-    }
-    const load = () =>
-      new Promise((resolve) => {
-        if (window.L) {
-          resolve(window.L);
-          return;
-        }
-        const s = document.createElement("script");
-        s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-        s.onload = () => resolve(window.L);
-        document.body.appendChild(s);
-      });
-    load().then(async (L) => {
-      if (initialized.current || !mapRef.current) return;
-      try {
-        await waitForSize(mapRef.current);
-      } catch {
-        return;
+    if (initialized.current) return undefined;
+    let cancelled = false;
+    const boot = async () => {
+      if (!window.L) {
+        await new Promise((resolve) => {
+          const css = document.createElement("link");
+          css.rel = "stylesheet";
+          css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
+          document.head.appendChild(css);
+          const s = document.createElement("script");
+          s.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+          s.onload = resolve;
+          s.onerror = resolve;
+          document.head.appendChild(s);
+        });
       }
+      if (cancelled || !window.L || !mapRef.current) return;
+      try { await waitForSize(mapRef.current); } catch { return; }
+      if (cancelled || initialized.current) return;
       initialized.current = true;
+      const L = window.L;
       const map = L.map(mapRef.current, {
         center: [33.8868, -117.8878],
-        zoom: 13,
+        zoom: 14,
         zoomControl: false,
-        attributionControl: false,
+        attributionControl: true,
         zoomAnimation: false,
         fadeAnimation: false,
       });
-      const tileUrl = dayMode
-        ? "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-        : "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-      L.tileLayer(tileUrl, { maxZoom: 19 }).addTo(map);
-      L.control.zoom({ position: "bottomright" }).addTo(map);
+      map.attributionControl.setPrefix("");
+      map.attributionControl.addAttribution(ATTRIB);
+      L.tileLayer(TILES, { maxZoom: 19, className: "tesla-tiles" }).addTo(map);
       const arrow = L.divIcon({
         className: "",
-        html: `<div style="width:0;height:0;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:18px solid #e82127;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.5));"></div>`,
-        iconSize: [14, 18],
-        iconAnchor: [7, 9],
+        html: '<div class="tesla-puck"><span></span></div>',
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
       });
       L.marker([33.8868, -117.8878], { icon: arrow }).addTo(map);
       mapInstanceRef.current = map;
-    });
+    };
+    boot();
     return () => {
+      cancelled = true;
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove();
         mapInstanceRef.current = null;
         initialized.current = false;
       }
     };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
+  // Route to whatever was typed into Navigate.
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !window.L) return;
     const L = window.L;
-    map.eachLayer((layer) => {
-      if (layer._url) map.removeLayer(layer);
-    });
-    const tileUrl = dayMode
-      ? "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-      : "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-    L.tileLayer(tileUrl, { maxZoom: 19 }).addTo(map);
-  }, [dayMode]);
-
-  useEffect(() => {
-    if (!destination || !mapInstanceRef.current) return;
-    const draw = async () => {
-      let attempts = 0;
-      while (
-        !mapInstanceRef.current ||
-        !mapRef.current ||
-        mapRef.current.clientWidth === 0
-      ) {
-        if (attempts++ > 60) return;
-        await new Promise((r) => setTimeout(r, 50));
-      }
-      const L = window.L;
-      if (!L || !mapInstanceRef.current) return;
-      let results;
+    if (routeRef.current) { map.removeLayer(routeRef.current); routeRef.current = null; }
+    if (!destination) return;
+    let cancelled = false;
+    (async () => {
       try {
         const r = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(destination)}&limit=1`,
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(destination)}`,
         );
-        results = await r.json();
+        const hits = await r.json();
+        if (cancelled || !hits || !hits.length) return;
+        const to = [Number(hits[0].lat), Number(hits[0].lon)];
+        const from = [33.8868, -117.8878];
+        const line = L.polyline([from, to], {
+          color: "#3e6ae1", weight: 6, opacity: 0.95, lineCap: "round",
+        }).addTo(map);
+        routeRef.current = line;
+        map.fitBounds(line.getBounds(), { padding: [90, 90] });
       } catch {
-        return;
+        /* the route is a nicety; the map still works without it */
       }
-      if (!results.length || !mapInstanceRef.current) return;
-      const { lat, lon } = results[0];
-      const destLatLng = [parseFloat(lat), parseFloat(lon)];
-      if (markerRef.current)
-        mapInstanceRef.current.removeLayer(markerRef.current);
-      if (routeRef.current)
-        mapInstanceRef.current.removeLayer(routeRef.current);
-      const destIcon = L.divIcon({
-        className: "",
-        html: `<div style="width:10px;height:10px;background:#fff;border-radius:50%;border:2px solid #ccc;box-shadow:0 1px 4px rgba(0,0,0,0.4);"></div>`,
-        iconSize: [10, 10],
-        iconAnchor: [5, 5],
-      });
-      markerRef.current = L.marker(destLatLng, { icon: destIcon }).addTo(
-        mapInstanceRef.current,
-      );
-      routeRef.current = L.polyline([[33.8868, -117.8878], destLatLng], {
-        color: "#3b82f6",
-        weight: 3,
-        opacity: 0.85,
-      }).addTo(mapInstanceRef.current);
-      mapInstanceRef.current.invalidateSize();
-      const midLat = (33.8868 + destLatLng[0]) / 2;
-      const midLng = (-117.8878 + destLatLng[1]) / 2;
-      mapInstanceRef.current.setView([midLat, midLng], 10, { animate: false });
-    };
-    draw();
+    })();
+    return () => { cancelled = true; };
   }, [destination]);
 
-  return <div ref={mapRef} className="tesla-map-full" />;
+  return (
+    <div
+      ref={mapRef}
+      className={"tesla-map" + (dayMode ? " day" : "") + (rainbow ? " rainbow" : "")}
+    />
+  );
 }
+
+/* ──────────────────────────── the screen ───────────────────────────── */
+
+const INITIAL_CAR = {
+  locked: true, frunk: false, trunk: false, chargePort: false, glovebox: false,
+  mirrorsFolded: false, wipers: 0, wheelHeat: false, sentry: true,
+  dogMode: false, campMode: false, cabinLights: false, hazards: false,
+  headlights: "auto", highBeam: false, fog: false, cabinLightMode: "auto",
+  ambient: true, puddle: true,
+  walkAwayLock: true, unlockOnPark: false, childLocks: true, pinToDrive: false,
+  brightness: 80, displayMode: "night", touchSounds: true, cleanScreen: false,
+  units: "mi", energyUnits: "range",
+  accel: "standard", steering: "standard", stopMode: "hold", slipStart: false, towMode: false,
+  autosteer: true, nav0nAp: true, autoLane: true, summon: false,
+  laneDeparture: "assist", fcw: "medium", speedOffset: 4,
+  onlineRouting: true, avoidTolls: false, avoidFerries: true, tripPlanner: true, navVolume: 60,
+  dashcam: true, speedWarn: "display", joeMode: false, carWash: false, updating: false,
+  driverTemp: 70, passengerTemp: 70, autoClimate: true, ac: true, heat: false,
+  recirc: false, defrostFront: false, defrostRear: false, fan: 4,
+  seatDriver: 0, seatPassenger: 0,
+  range: 247, rainbow: false,
+};
+
+const APPS = [
+  { id: "media", label: "Media", icon: I.MediaIcon },
+  { id: "nav", label: "Navigate", icon: I.NavIcon },
+  { id: "phone", label: "Phone", icon: I.PhoneIcon },
+  { id: "camera", label: "Camera", icon: I.CameraIcon },
+  { id: "energy", label: "Energy", icon: I.EnergyIcon },
+  { id: "calendar", label: "Calendar", icon: I.CalendarIcon },
+  { id: "toybox", label: "Toybox", icon: I.ToyboxIcon },
+];
 
 export default function TeslaUI() {
   const time = useClock();
-  const [token, setToken] = useState(localStorage.getItem("spotify_token"));
+  const [car, setCar] = useState(INITIAL_CAR);
+  const set = useCallback((k, v) => setCar((c) => ({ ...c, [k]: v })), []);
+  const toggle = useCallback((k) => setCar((c) => ({ ...c, [k]: !c[k] })), []);
+
+  const [gear, setGear] = useState("P");
+  const [speed, setSpeed] = useState(0);
+  const [volume, setVolume] = useState(38);
+  const [showVolume, setShowVolume] = useState(false);
+  const [openPanel, setOpenPanel] = useState(null);     // controls | climate | apps
+  const [card, setCard] = useState("media");            // what the left card shows
+  const [navInput, setNavInput] = useState("");
+  const [destination, setDestination] = useState("");
+  const [recents, setRecents] = useState(["Brea Mall Supercharger", "Disneyland Resort"]);
+  const [odometer] = useState(14328);
+
+  const dayMode = car.displayMode === "day";
+  const batteryPct = 87;
+
+  /* ---- spotify ---- */
+  const [token, setToken] = useState(() => localStorage.getItem("spotify_token"));
   const [authLoading, setAuthLoading] = useState(false);
   const [nowPlaying, setNowPlaying] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [shuffle, setShuffle] = useState(false);
-  const [repeat, setRepeat] = useState("off");
-  const [temp, setTemp] = useState(72);
-  const [acOn, setAcOn] = useState(true);
-  const [gear, setGear] = useState("P");
-  const [speed, setSpeed] = useState(0);
-  const [brightness, setBrightness] = useState(80);
-  const [dayMode, setDayMode] = useState(false);
-  const [batteryPct] = useState(87);
-  const [range] = useState(247);
-  const [navInput, setNavInput] = useState("");
-  const [destination, setDestination] = useState("");
-  const [navHistory, setNavHistory] = useState([]);
-  const [showSpotify, setShowSpotify] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showRange, setShowRange] = useState(false);
-  const progressInterval = useRef(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
-    const error = params.get("error");
-    if (error) {
-      window.history.replaceState({}, "", window.location.pathname);
-      return;
-    }
-    if (code) {
-      setAuthLoading(true);
-      exchangeToken(code)
-        .then((t) => {
-          setAuthLoading(false);
-          if (t) {
-            setToken(t);
-            setShowSpotify(true);
-          }
-          window.history.replaceState({}, "", window.location.pathname);
-        })
-        .catch(() => {
-          setAuthLoading(false);
-          window.history.replaceState({}, "", window.location.pathname);
-        });
-    }
+    const code = new URLSearchParams(window.location.search).get("code");
+    if (!code) return;
+    setAuthLoading(true);
+    exchangeToken(code).then((t) => {
+      if (t) setToken(t);
+      setAuthLoading(false);
+      window.history.replaceState({}, "", "/tesla");
+    });
   }, []);
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const expiry = localStorage.getItem("spotify_expires");
-      if (expiry && Date.now() > parseInt(expiry) - 120000) {
-        localStorage.removeItem("spotify_token");
-        localStorage.removeItem("spotify_expires");
-        setToken(null);
-        setNowPlaying(null);
-      }
-    }, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const fetchNowPlaying = useCallback(async () => {
+  const pollPlayback = useCallback(async () => {
     if (!token) return;
-    const data = await spotifyFetch("/me/player/currently-playing");
+    const data = await spotifyFetch("/me/player");
     if (data && data.item) {
       setNowPlaying(data.item);
-      setIsPlaying(data.is_playing);
-      setProgress(data.progress_ms || 0);
-      setDuration(data.item.duration_ms || 0);
-      setShuffle(data.shuffle_state || false);
-      setRepeat(data.repeat_state || "off");
-    } else {
-      setNowPlaying(null);
-      setIsPlaying(false);
+      setIsPlaying(Boolean(data.is_playing));
     }
   }, [token]);
 
   useEffect(() => {
+    if (!token) return undefined;
+    pollPlayback();
+    const t = setInterval(pollPlayback, 4000);
+    return () => clearInterval(t);
+  }, [token, pollPlayback]);
+
+  const transport = async (what) => {
     if (!token) return;
-    fetchNowPlaying();
-    const interval = setInterval(fetchNowPlaying, 5000);
-    return () => clearInterval(interval);
-  }, [token, fetchNowPlaying]);
-
-  useEffect(() => {
-    if (progressInterval.current) clearInterval(progressInterval.current);
-    if (isPlaying) {
-      progressInterval.current = setInterval(
-        () => setProgress((p) => Math.min(p + 1000, duration)),
-        1000,
-      );
+    if (what === "toggle") {
+      await spotifyFetch(isPlaying ? "/me/player/pause" : "/me/player/play", { method: "PUT" });
+      setIsPlaying(!isPlaying);
+    } else {
+      await spotifyFetch(`/me/player/${what}`, { method: "POST" });
     }
-    return () => clearInterval(progressInterval.current);
-  }, [isPlaying, duration]);
+    setTimeout(pollPlayback, 420);
+  };
 
-  const handlePlayPause = async () => {
-    await spotifyFetch(isPlaying ? "/me/player/pause" : "/me/player/play", {
-      method: "PUT",
-    });
-    setTimeout(fetchNowPlaying, 600);
-  };
-  const handleNext = async () => {
-    await spotifyFetch("/me/player/next", { method: "POST" });
-    setTimeout(fetchNowPlaying, 900);
-  };
-  const handlePrev = async () => {
-    await spotifyFetch("/me/player/previous", { method: "POST" });
-    setTimeout(fetchNowPlaying, 900);
-  };
-  const handleShuffle = async () => {
-    const n = !shuffle;
-    setShuffle(n);
-    await spotifyFetch(`/me/player/shuffle?state=${n}`, { method: "PUT" });
-  };
-  const handleRepeat = async () => {
-    const modes = ["off", "context", "track"];
-    const n = modes[(modes.indexOf(repeat) + 1) % 3];
-    setRepeat(n);
-    await spotifyFetch(`/me/player/repeat?state=${n}`, { method: "PUT" });
-  };
   const logout = () => {
     localStorage.removeItem("spotify_token");
     localStorage.removeItem("spotify_expires");
     setToken(null);
     setNowPlaying(null);
-    setShowSpotify(false);
-  };
-  const handleNavGo = () => {
-    if (!navInput.trim()) return;
-    setDestination(navInput.trim());
-    setNavHistory((h) =>
-      [navInput.trim(), ...h.filter((x) => x !== navInput.trim())].slice(0, 3),
-    );
   };
 
-  const pct = duration > 0 ? (progress / duration) * 100 : 0;
-  const fmt = (ms) => {
-    if (!ms) return "0:00";
-    const s = Math.floor(ms / 1000);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-  };
-  const formatTime = (d) =>
-    d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  /* ---- driving ---- */
+  useEffect(() => {
+    if (gear !== "D") { setSpeed(0); return undefined; }
+    const t = setInterval(() => {
+      setSpeed((s) => {
+        const target = car.accel === "chill" ? 34 : 52;
+        return Math.round(s + (target - s) * 0.08 + (Math.random() - 0.5) * 2);
+      });
+    }, 500);
+    return () => clearInterval(t);
+  }, [gear, car.accel]);
 
-  if (authLoading) {
+  /* ---- clean screen blanks the display, as it does in the car ---- */
+  useEffect(() => {
+    if (!car.cleanScreen) return undefined;
+    const t = setTimeout(() => set("cleanScreen", false), 15000);
+    return () => clearTimeout(t);
+  }, [car.cleanScreen, set]);
+
+  const goNav = (e) => {
+    e.preventDefault();
+    const q = navInput.trim();
+    if (!q) return;
+    setDestination(q);
+    setRecents((r) => [q, ...r.filter((x) => x !== q)].slice(0, 5));
+    setNavInput("");
+    setOpenPanel(null);
+    setCard("nav");
+  };
+
+  const fmtTime = (d) =>
+    d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+  if (car.cleanScreen) {
     return (
-      <div className="tesla-loading">
-        <div className="loading-spinner" />
-        <div className="loading-text">Connecting...</div>
+      <div className="tesla-clean" onClick={() => set("cleanScreen", false)}>
+        <span>Screen is off for cleaning. Tap to cancel.</span>
       </div>
     );
   }
 
   return (
     <div
-      className={`tesla-wrapper${dayMode ? " day-mode" : ""}`}
-      style={{ "--brightness-overlay": `${((100 - brightness) / 100) * 0.85}` }}
+      className={"tesla" + (dayMode ? " day" : "") + (car.rainbow ? " rainbow" : "")}
+      style={{ "--screen-dim": 0.35 + (car.brightness / 100) * 0.65 }}
     >
-      {/* STATUS BAR */}
-      <div className="tesla-statusbar">
-        <div className="tsb-prnd">
-          {["P", "R", "N", "D"].map((g) => (
-            <span
-              key={g}
-              className={`prnd-letter ${gear === g ? "active" : ""}`}
-              style={{ cursor: "pointer" }}
-              onClick={() => setGear(g)}
-            >
-              {g}
-            </span>
-          ))}
-        </div>
-        <div className="tsb-center-info">
-          <span className="tsb-time">{formatTime(time)}</span>
-          <div
-            className="tsb-battery-wrap"
-            onClick={() => setShowRange((r) => !r)}
-            style={{ cursor: "pointer" }}
-          >
-            {showRange ? (
-              <span className="tsb-bat-pct">{range} mi</span>
-            ) : (
-              <span className="tsb-bat-pct">{batteryPct}%</span>
-            )}
-          </div>
-          <span className="tsb-temp">{temp}°F</span>
-          <span className="tsb-profile">👤 Profile</span>
-        </div>
-        <div className="tsb-right">
-          <button
-            className="tsb-daynight"
-            onClick={() => setDayMode((d) => !d)}
-          >
-            {dayMode ? "🌙" : "☀️"}
-          </button>
-        </div>
+      {/* ── the map fills everything behind the chrome ── */}
+      <div className="tesla-mapwrap">
+        <MainMap destination={destination} dayMode={dayMode} rainbow={car.rainbow} />
       </div>
 
-      {/* MAIN BODY */}
-      <div className="tesla-body">
-        {/* LEFT — car + music strip */}
-        <div className="tesla-left">
-          <div className="car-viz">
-            <div className="car-label car-label-frunk">
-              <span>Open</span>
-              <strong>Frunk</strong>
-            </div>
-            <div className="car-label car-label-trunk">
-              <span>Open</span>
-              <strong>Trunk</strong>
-            </div>
-            <div className="car-status-icon">🔒</div>
-            <div className="car-charging-line">⚡</div>
-            <TeslaModel3D dayMode={dayMode} />
+      {/* ── status, floating top right ── */}
+      <div className="tesla-status">
+        {car.sentry ? <I.SentryIcon size={17} className="tst-ic on" /> : null}
+        {car.dashcam ? <I.CameraIcon size={17} className="tst-ic" /> : null}
+        <I.BluetoothIcon size={16} className="tst-ic" />
+        <I.WifiIcon size={16} className="tst-ic" />
+        <I.SignalIcon size={16} className="tst-ic" />
+        <button type="button" className="tst-ic btn" onClick={() => set("displayMode", dayMode ? "night" : "day")} aria-label="Toggle day and night">
+          {dayMode ? <I.MoonIcon size={17} /> : <I.SunIcon size={17} />}
+        </button>
+        <span className="tst-temp">{car.driverTemp}&deg;F</span>
+        <span className="tst-time">{fmtTime(time)}</span>
+        <button type="button" className="tst-profile" onClick={() => setOpenPanel(openPanel === "controls" ? null : "controls")}>
+          <I.PersonIcon size={17} />
+          <span>Jacob</span>
+        </button>
+      </div>
+
+      {/* ── left column ── */}
+      <div className="tesla-left">
+        <div className="tleft-top">
+          <div className="tgear" role="group" aria-label="Gear selector">
+            {["P", "R", "N", "D"].map((g) => (
+              <button
+                key={g}
+                type="button"
+                className={"tgear-b" + (gear === g ? " on" : "")}
+                onClick={() => setGear(g)}
+                aria-pressed={gear === g}
+              >
+                {g}
+              </button>
+            ))}
           </div>
 
-          {/* MUSIC STRIP */}
-          <div className="music-strip">
-            <div
-              className="music-now-playing"
-              onClick={() => {
-                if (token) setShowSpotify(true);
-                else loginWithSpotify();
-              }}
+          <div className="tcar">
+            <div className="tcar-speed">
+              <span className="tcar-mph">{speed}</span>
+              <span className="tcar-unit">MPH</span>
+            </div>
+            <div className="tcar-3d"><TeslaModel3D dayMode={dayMode} /></div>
+            {car.frunk ? <span className="tcar-flag frunk">Frunk open</span> : null}
+            {car.trunk ? <span className="tcar-flag trunk">Trunk open</span> : null}
+            {car.chargePort ? <span className="tcar-flag port">Charge port open</span> : null}
+            <button
+              type="button"
+              className={"tcar-lock" + (car.locked ? "" : " open")}
+              onClick={() => toggle("locked")}
+              aria-label={car.locked ? "Unlock" : "Lock"}
             >
-              {nowPlaying ? (
+              {car.locked ? <I.LockIcon size={18} /> : <I.UnlockIcon size={18} />}
+            </button>
+          </div>
+
+          <div className="tbattery">
+            <div className="tbat-glyph">
+              <span className="tbat-fill" style={{ width: `${batteryPct}%` }} />
+            </div>
+            <span className="tbat-pct">{batteryPct}%</span>
+            <span className="tbat-range">
+              {car.energyUnits === "range" ? `${car.range} mi` : `${batteryPct}%`}
+            </span>
+          </div>
+        </div>
+
+        {/* the docked card */}
+        <div className="tcard-area">
+          {card === "media" && (
+            <div className="tmedia">
+              {token ? (
                 <>
-                  <img
-                    src={nowPlaying.album?.images?.[2]?.url}
-                    alt=""
-                    className="music-art"
-                  />
-                  <div className="music-info">
-                    <div className="music-title">{nowPlaying.name}</div>
-                    <div className="music-artist">
-                      {nowPlaying.artists?.[0]?.name}
-                    </div>
+                  <div className="tmedia-art">
+                    {nowPlaying?.album?.images?.[0]?.url
+                      ? <img src={nowPlaying.album.images[0].url} alt="" />
+                      : <I.MediaIcon size={28} />}
                   </div>
+                  <div className="tmedia-meta">
+                    <span className="tmedia-title">{nowPlaying?.name || "Nothing playing"}</span>
+                    <span className="tmedia-artist">
+                      {nowPlaying?.artists?.map((a) => a.name).join(", ") || "Start something on Spotify"}
+                    </span>
+                  </div>
+                  <div className="tmedia-ctl">
+                    <button type="button" onClick={() => transport("previous")} aria-label="Previous"><I.PrevIcon size={22} /></button>
+                    <button type="button" className="big" onClick={() => transport("toggle")} aria-label={isPlaying ? "Pause" : "Play"}>
+                      {isPlaying ? <I.PauseIcon size={24} /> : <I.PlayIcon size={24} />}
+                    </button>
+                    <button type="button" onClick={() => transport("next")} aria-label="Next"><I.NextIcon size={22} /></button>
+                  </div>
+                  <button type="button" className="tmedia-more" onClick={() => setOpenPanel("spotify")}>
+                    Browse library <I.ChevronIcon size={14} />
+                  </button>
                 </>
               ) : (
-                <>
-                  <div className="music-art-placeholder">♪</div>
-                  <div className="music-info">
-                    <div className="music-title">
-                      {token ? "Not playing" : "Connect Spotify"}
-                    </div>
-                    <div className="music-artist">
-                      {token ? "Open Spotify" : "Tap to connect"}
-                    </div>
-                  </div>
-                </>
+                <button type="button" className="tmedia-connect" onClick={loginWithSpotify} disabled={authLoading}>
+                  <I.MediaIcon size={26} />
+                  <span>{authLoading ? "Connecting…" : "Connect Spotify"}</span>
+                  <small>Real account, real playback control</small>
+                </button>
               )}
             </div>
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "flex-end",
-                gap: "0.3rem",
-              }}
-            >
-              <div className="music-controls">
-                <button className="music-ctrl-btn" onClick={handlePrev}>
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <path d="M3.3 1a.7.7 0 0 1 .7.7v8.15l9.95-8.744a.75.75 0 0 1 1.25.562v19.064a.75.75 0 0 1-1.25.562L4 12.646V20.3a.7.7 0 0 1-1.4 0V1.7a.7.7 0 0 1 .7-.7z" />
-                  </svg>
-                </button>
-                <button
-                  className="music-ctrl-btn play"
-                  onClick={handlePlayPause}
-                >
-                  {isPlaying ? "⏸" : "▶"}
-                </button>
-                <button className="music-ctrl-btn" onClick={handleNext}>
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <path d="M20.7 1a.7.7 0 0 1 .7.7v18.6a.7.7 0 0 1-1.4 0V12.646l-9.95 8.658A.75.75 0 0 1 8.8 20.74V1.562A.75.75 0 0 1 10.05 1l9.95 8.15V1.7a.7.7 0 0 1 .7-.7z" />
-                  </svg>
-                </button>
-                <button
-                  className={`music-extra-btn ${shuffle ? "active" : ""}`}
-                  onClick={handleShuffle}
-                >
-                  ⇄
-                </button>
-                <button
-                  className={`music-extra-btn ${repeat !== "off" ? "active" : ""}`}
-                  onClick={handleRepeat}
-                >
-                  ↺
-                </button>
-                <button
-                  className="music-extra-btn"
-                  onClick={() => nowPlaying && setShowSpotify(true)}
-                >
-                  ☰
-                </button>
-              </div>
-              <div
-                style={{
-                  fontSize: "0.58rem",
-                  color: "rgba(255,255,255,0.25)",
-                  textAlign: "right",
-                }}
-              >
-                {nowPlaying ? `${fmt(progress)} / ${fmt(duration)}` : ""}
-              </div>
-            </div>
-            <div className="music-progress-bar">
-              <div
-                className="music-progress-fill"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-          </div>
-        </div>
+          )}
 
-        {/* RIGHT — full map with overlays */}
-        <div className="tesla-right">
-          <MainMap destination={destination} dayMode={dayMode} />
-          <div className="map-overlay">
-            <div className="map-nav-bar">
-              <span className="map-nav-search-icon">🔍</span>
-              <input
-                className="map-nav-input"
-                placeholder="Navigate"
-                value={navInput}
-                onChange={(e) => setNavInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleNavGo()}
-              />
-              {navInput && (
-                <button className="map-nav-go" onClick={handleNavGo}>
-                  Go
-                </button>
-              )}
-            </div>
-            <div className="map-quicknav">
-              <button
-                className="map-quick-btn"
-                onClick={() => {
-                  setNavInput("Home");
-                  setDestination("Home");
-                }}
-              >
-                🏠 Home
-              </button>
-              <button
-                className="map-quick-btn"
-                onClick={() => {
-                  setNavInput("Work");
-                  setDestination("Work");
-                }}
-              >
-                💼 Work
-              </button>
-              {navHistory.map((h) => (
-                <button
-                  key={h}
-                  className="map-quick-btn"
-                  onClick={() => {
-                    setNavInput(h);
-                    setDestination(h);
-                  }}
-                >
-                  📍 {h}
-                </button>
-              ))}
-            </div>
-            <div style={{ flex: 1 }} />
-            {destination && (
-              <div className="map-trip-bar">
-                <div className="trip-eta">
-                  <strong>15 min</strong> · 7 mi
+          {card === "nav" && (
+            <div className="tnav">
+              <form className="tnav-search" onSubmit={goNav}>
+                <I.SearchIcon size={18} />
+                <input
+                  value={navInput}
+                  onChange={(e) => setNavInput(e.target.value)}
+                  placeholder="Where to?"
+                  aria-label="Navigate to"
+                />
+              </form>
+              <div className="tnav-quick">
+                <button type="button" onClick={() => setDestination("Fullerton, California")}><I.HomeIcon size={18} /> Home</button>
+                <button type="button" onClick={() => setDestination("Irvine, California")}><I.WorkIcon size={18} /> Work</button>
+              </div>
+              <ul className="tnav-recents">
+                {recents.map((r) => (
+                  <li key={r}>
+                    <button type="button" onClick={() => setDestination(r)}>
+                      <I.NavIcon size={15} /><span>{r}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {destination ? (
+                <div className="tnav-active">
+                  <span className="tnav-dest">{destination}</span>
+                  <button type="button" onClick={() => setDestination("")}>Cancel</button>
                 </div>
-                <div className="trip-dest">{destination}</div>
-                <button
-                  className="trip-end-btn"
-                  onClick={() => {
-                    setDestination("");
-                    setNavInput("");
-                  }}
-                >
-                  End Trip
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* BOTTOM TASKBAR */}
-      <div className="tesla-taskbar">
-        <div className="taskbar-left">
-          <button className="tb-btn active">
-            <svg viewBox="0 0 24 24" fill="currentColor">
-              <path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z" />
-            </svg>
-          </button>
-          <div className="tb-divider" />
-          <div className="tb-speed">
-            <div className="tb-speed-arr">
-              <button onClick={() => setSpeed((s) => Math.min(120, s + 5))}>
-                ▲
-              </button>
-              <button onClick={() => setSpeed((s) => Math.max(0, s - 5))}>
-                ▼
-              </button>
+              ) : null}
             </div>
-            <span className="tb-speed-val">{speed}</span>
-          </div>
-          <div className="tb-divider" />
-        </div>
+          )}
 
-        <div className="taskbar-center">
-          <button className="tb-icon-btn tb-icon-green">📞</button>
-          <button
-            className="tb-icon-btn tb-icon-red"
-            style={{ fontSize: "0.9rem", fontWeight: "700" }}
-          >
-            T
-          </button>
-          <button className="tb-icon-btn tb-icon-white">📷</button>
-          <button
-            className="tb-icon-btn tb-icon-blue"
-            style={{ fontSize: "0.85rem" }}
-          >
-            ⬡
-          </button>
-          <button
-            className="tb-icon-btn tb-icon-green"
-            onClick={() => (token ? setShowSpotify(true) : loginWithSpotify())}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-              <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
-            </svg>
-          </button>
-          <button
-            className="tb-icon-btn tb-icon-white"
-            onClick={() => setShowSettings(true)}
-          >
-            ···
-          </button>
-          <button
-            className="tb-icon-btn tb-icon-white"
-            onClick={() => setAcOn((a) => !a)}
-            style={{
-              color: acOn ? "#3b82f6" : undefined,
-              background: acOn ? "rgba(59,130,246,0.15)" : undefined,
-            }}
-          >
-            ❄
-          </button>
-          <button
-            className="tb-btn"
-            onClick={() => setTemp((t) => Math.max(60, t - 1))}
-          >
-            −
-          </button>
-          <span
-            style={{
-              fontSize: "0.85rem",
-              color: "rgba(255,255,255,0.7)",
-              minWidth: "36px",
-              textAlign: "center",
-            }}
-          >
-            {temp}°
-          </span>
-          <button
-            className="tb-btn"
-            onClick={() => setTemp((t) => Math.min(85, t + 1))}
-          >
-            +
-          </button>
-        </div>
-
-        <div className="taskbar-right">
-          <div className="tb-divider" />
-          <button className="tb-vol-btn">🔊</button>
-          <button className="tb-btn">›</button>
-          <a href="/" style={{ textDecoration: "none" }}>
-            <button
-              className="tb-btn"
-              style={{ fontSize: "0.65rem", color: "rgba(255,255,255,0.3)" }}
-            >
-              ← Portfolio
-            </button>
-          </a>
+          {card === "energy" && <EnergyApp car={car} />}
+          {card === "phone" && <PhoneApp />}
+          {card === "calendar" && <CalendarApp />}
+          {card === "camera" && <CameraApp car={car} />}
+          {card === "toybox" && <ToyboxApp car={car} set={set} />}
         </div>
       </div>
 
-      {/* SPOTIFY FULLSCREEN OVERLAY */}
-      {showSpotify && (
-        <div className="spotify-overlay">
-          <div className="spotify-overlay-header">
-            <button
-              className="spotify-back-btn"
-              onClick={() => setShowSpotify(false)}
-            >
-              ←
-            </button>
-            <span className="spotify-overlay-title">Music</span>
-          </div>
-          <div className="spotify-overlay-body">
-            {token ? (
-              <SpotifyPanel onDisconnect={logout} dayMode={dayMode} />
-            ) : (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  height: "100%",
-                  gap: "1rem",
-                }}
-              >
-                <p
-                  style={{
-                    color: "rgba(255,255,255,0.5)",
-                    fontSize: "0.85rem",
-                  }}
-                >
-                  Connect your Spotify account
-                </p>
-                <button
-                  onClick={loginWithSpotify}
-                  style={{
-                    background: "#1db954",
-                    border: "none",
-                    borderRadius: "24px",
-                    color: "#fff",
-                    padding: "0.7rem 2rem",
-                    fontWeight: "600",
-                    cursor: "pointer",
-                  }}
-                >
-                  Connect Spotify
-                </button>
-              </div>
-            )}
-          </div>
+      {/* ── bottom dock ── */}
+      <div className="tesla-dock">
+        <button type="button" className={"tdk" + (openPanel === "controls" ? " on" : "")}
+          onClick={() => setOpenPanel(openPanel === "controls" ? null : "controls")} aria-label="Controls">
+          <I.CarIcon size={26} />
+        </button>
+
+        <button type="button" className={"tdk" + (car.defrostFront ? " on" : "")} onClick={() => toggle("defrostFront")} aria-label="Front defrost">
+          <I.DefrostFrontIcon size={24} />
+        </button>
+        <button type="button" className={"tdk" + (car.defrostRear ? " on" : "")} onClick={() => toggle("defrostRear")} aria-label="Rear defrost">
+          <I.DefrostRearIcon size={24} />
+        </button>
+
+        <div className="tdk-sep" />
+
+        <button type="button" className={"tdk tdk-seat" + (car.seatDriver ? " on" : "")}
+          onClick={() => set("seatDriver", (car.seatDriver + 1) % 4)} aria-label="Driver seat heater">
+          <I.SeatIcon size={23} />
+          <span className="tdk-level">{[0, 1, 2].map((i) => <i key={i} className={car.seatDriver > i ? "lit" : ""} />)}</span>
+        </button>
+
+        <div className="tdk-temp">
+          <button type="button" onClick={() => set("driverTemp", Math.max(59, car.driverTemp - 1))} aria-label="Driver cooler"><I.MinusIcon size={18} /></button>
+          <button type="button" className="tdk-tempval" onClick={() => setOpenPanel(openPanel === "climate" ? null : "climate")}>
+            {car.driverTemp}&deg;
+          </button>
+          <button type="button" onClick={() => set("driverTemp", Math.min(82, car.driverTemp + 1))} aria-label="Driver warmer"><I.PlusIcon size={18} /></button>
         </div>
+
+        <button type="button" className={"tdk" + (openPanel === "climate" ? " on" : "")}
+          onClick={() => setOpenPanel(openPanel === "climate" ? null : "climate")} aria-label="Climate">
+          <I.FanIcon size={25} />
+        </button>
+
+        <div className="tdk-temp">
+          <button type="button" onClick={() => set("passengerTemp", Math.max(59, car.passengerTemp - 1))} aria-label="Passenger cooler"><I.MinusIcon size={18} /></button>
+          <button type="button" className="tdk-tempval" onClick={() => setOpenPanel(openPanel === "climate" ? null : "climate")}>
+            {car.passengerTemp}&deg;
+          </button>
+          <button type="button" onClick={() => set("passengerTemp", Math.min(82, car.passengerTemp + 1))} aria-label="Passenger warmer"><I.PlusIcon size={18} /></button>
+        </div>
+
+        <button type="button" className={"tdk tdk-seat" + (car.seatPassenger ? " on" : "")}
+          onClick={() => set("seatPassenger", (car.seatPassenger + 1) % 4)} aria-label="Passenger seat heater">
+          <I.SeatIcon size={23} />
+          <span className="tdk-level">{[0, 1, 2].map((i) => <i key={i} className={car.seatPassenger > i ? "lit" : ""} />)}</span>
+        </button>
+
+        <div className="tdk-spacer" />
+
+        <div className="tdk-apps">
+          {APPS.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              className={"tdk" + (card === a.id ? " on" : "")}
+              onClick={() => setCard(a.id)}
+              aria-label={a.label}
+            >
+              <a.icon size={23} />
+            </button>
+          ))}
+        </div>
+
+        <div className="tdk-spacer" />
+
+        <div className="tdk-vol">
+          <button type="button" className="tdk" onClick={() => setShowVolume((v) => !v)} aria-label="Volume">
+            {volume === 0 ? <I.MuteIcon size={24} /> : <I.VolumeIcon size={24} />}
+          </button>
+          {showVolume ? (
+            <input
+              className="tdk-volslider"
+              type="range" min="0" max="100" value={volume}
+              aria-label="Volume level"
+              onChange={(e) => setVolume(Number(e.target.value))}
+            />
+          ) : null}
+        </div>
+
+        <a className="tdk-exit" href="/">Portfolio</a>
+      </div>
+
+      {/* ── panels ── */}
+      {openPanel === "controls" && (
+        <ControlsPanel car={car} set={set} toggle={toggle} odometer={odometer} onClose={() => setOpenPanel(null)} />
       )}
-
-      {/* SETTINGS OVERLAY */}
-      {showSettings && (
-        <div
-          className="settings-overlay"
-          onClick={() => setShowSettings(false)}
-        >
-          <div className="settings-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="settings-title">Settings</div>
-            {[
-              { label: "Brightness", value: `${brightness}%` },
-              { label: "Interior Temp", value: `${temp}°F` },
-              { label: "Climate", value: acOn ? "On" : "Off" },
-              {
-                label: "Spotify",
-                value: token ? "Connected" : "Not connected",
-              },
-              { label: "Software", value: "2024.44.25" },
-              { label: "VIN", value: "5YJ3E1EA•••••••••" },
-            ].map((s) => (
-              <div className="setting-row" key={s.label}>
-                <span className="setting-label">{s.label}</span>
-                <span className="setting-value">{s.value}</span>
-              </div>
-            ))}
-            <div className="setting-row">
-              <span className="setting-label">Display</span>
-              <button
-                className="setting-btn"
-                onClick={() => setDayMode((d) => !d)}
-              >
-                {dayMode ? "Day mode" : "Night mode"}
-              </button>
-            </div>
-            <div className="setting-row">
-              <span className="setting-label">Brightness</span>
-              <input
-                type="range"
-                min="10"
-                max="100"
-                value={brightness}
-                onChange={(e) => setBrightness(Number(e.target.value))}
-                style={{ width: "120px", accentColor: "#fff" }}
-              />
-            </div>
-            <button
-              className="settings-close"
-              onClick={() => setShowSettings(false)}
-            >
-              Close
-            </button>
-          </div>
+      {openPanel === "climate" && (
+        <ClimatePanel car={car} set={set} toggle={toggle} onClose={() => setOpenPanel(null)} />
+      )}
+      {openPanel === "spotify" && (
+        <div className="tpanel tpanel-spotify">
+          <button type="button" className="tpanel-close" onClick={() => setOpenPanel(null)} aria-label="Close library">
+            <I.CloseIcon size={22} />
+          </button>
+          <SpotifyPanel onDisconnect={logout} dayMode={dayMode} />
         </div>
       )}
     </div>

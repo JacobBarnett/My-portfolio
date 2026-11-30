@@ -19,8 +19,8 @@ export default function TeslaModel3D({ dayMode = false }) {
     const scene = new THREE.Scene();
     scene.background = null;
     // Camera
-    const camera = new THREE.PerspectiveCamera(40, W / H, 0.1, 100);
-    camera.position.set(3, 2, 5);
+    const camera = new THREE.PerspectiveCamera(38, W / H, 0.1, 100);
+    camera.position.set(3.1, 1.55, 4.1);
 
     // Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -40,8 +40,11 @@ export default function TeslaModel3D({ dayMode = false }) {
     controls.minDistance = 2;
     controls.maxDistance = 12;
     controls.maxPolarAngle = Math.PI / 2.05;
-    controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.8;
+    // The real screen shows the car parked at a fixed three-quarter view and
+    // never spins it, so this does not either. Dragging still works.
+    controls.autoRotate = false;
+    controls.target.set(0, 0.35, 0);
+    controls.update();
 
     // Stop auto-rotate on user interaction
     controls.addEventListener("start", () => {
@@ -49,7 +52,7 @@ export default function TeslaModel3D({ dayMode = false }) {
     });
 
     // Lights
-    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.95));
 
     const key = new THREE.DirectionalLight(0xffffff, 1.4);
     key.position.set(5, 8, 5);
@@ -62,8 +65,9 @@ export default function TeslaModel3D({ dayMode = false }) {
     fill.position.set(-5, 3, -3);
     scene.add(fill);
 
-    const rimLight = new THREE.DirectionalLight(0xffffff, 0.4);
-    rimLight.position.set(0, 3, -6);
+    // A hard rim, or a black car on a black panel is a silhouette of nothing.
+    const rimLight = new THREE.DirectionalLight(0xdce8ff, 1.5);
+    rimLight.position.set(-4, 3.5, -5);
     scene.add(rimLight);
 
     // Load GLB
@@ -78,7 +82,7 @@ export default function TeslaModel3D({ dayMode = false }) {
         const center = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z);
-        const scale = 3.5 / maxDim;
+        const scale = 4.2 / maxDim;
 
         model.scale.setScalar(scale);
         model.position.sub(center.multiplyScalar(scale));
@@ -212,41 +216,9 @@ export default function TeslaModel3D({ dayMode = false }) {
         </div>
       )}
 
-      {!loading && !error && (
-        <div
-          style={{
-            position: "absolute",
-            bottom: 8,
-            left: "50%",
-            transform: "translateX(-50%)",
-            fontSize: "0.62rem",
-            letterSpacing: "0.14em",
-            textTransform: "uppercase",
-            pointerEvents: "none",
-            fontFamily: "Rajdhani, sans-serif",
-            display: "flex",
-            gap: 16,
-            whiteSpace: "nowrap",
-          }}
-        >
-          <span
-            style={{
-              color: "#c9a84c",
-              textShadow: "0 0 8px rgba(201,168,76,0.6)",
-            }}
-          >
-            ⟳ Drag to rotate
-          </span>
-          <span
-            style={{
-              color: "#c9a84c",
-              textShadow: "0 0 8px rgba(201,168,76,0.6)",
-            }}
-          >
-            ⊕ Scroll to zoom
-          </span>
-        </div>
-      )}
+      {/* No "drag to rotate" caption. The real car does not label its own
+          screen, and a gold hint over a Tesla's display was the single most
+          obvious tell that this was a copy rather than the thing itself. */}
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>

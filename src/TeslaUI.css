@@ -1,945 +1,496 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap");
+/* The Tesla centre screen.
+   Black ground, thin white line work, one blue accent, and a 56px dock that
+   runs the full width. Everything is sized against the real screen's
+   proportions: the left column is about a third, the map takes the rest. */
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+.tesla {
+  --black: #000;
+  --panel: #121212;
+  --panel-2: #1c1c1e;
+  --line: rgba(255, 255, 255, 0.1);
+  --text: #ffffff;
+  --dim: #8e8e93;
+  --dim-2: #636366;
+  --blue: #3e6ae1;
+  --blue-soft: #5b8cff;
+  --red: #e82127;
+  --screen-dim: 1;
 
-.tesla-wrapper {
-  width: 100vw;
-  height: 100vh;
-  background: #0a0a0a;
-  color: #fff;
-  font-family:
-    "Inter",
-    -apple-system,
-    sans-serif;
-  display: flex;
-  flex-direction: column;
-  overflow: visible;
-  user-select: none;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(300px, 30%) 1fr;
+  grid-template-rows: 1fr 58px;
+  background: var(--black);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
   -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  z-index: 100;
+  filter: brightness(var(--screen-dim));
 }
+.tesla button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+.tesla :focus-visible { outline: 2px solid var(--blue-soft); outline-offset: 2px; }
 
-/* ── TOP STATUS BAR ── */
-.tesla-statusbar {
-  height: 38px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 1.25rem;
-  background: #0f0f0f;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  flex-shrink: 0;
-  z-index: 20;
-}
-.tsb-prnd {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.15em;
-}
-.prnd-letter {
-  color: rgba(255, 255, 255, 0.3);
-}
-.prnd-letter.active {
-  color: #fff;
-}
-.tsb-battery-wrap {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+.tesla-clean {
+  position: fixed; inset: 0; z-index: 200; background: #000;
+  display: grid; place-items: center; color: #2b2b2e; font: 14px/1.5 -apple-system, sans-serif;
   cursor: pointer;
 }
-.tsb-bat-pct {
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.6);
-  font-family: "Inter", sans-serif;
+
+/* ── map ───────────────────────────────────────────────────────────── */
+
+.tesla-mapwrap { grid-column: 2; grid-row: 1; position: relative; overflow: hidden; z-index: 0; }
+.tesla-map { position: absolute; inset: 0; background: #0b0b0c; }
+
+/* No keyless dark basemap is worth having, so night is a filter over the
+   standard tiles. Inverting and rotating the hue back keeps water blue. */
+.tesla-map .tesla-tiles {
+  filter: invert(1) hue-rotate(190deg) brightness(0.88) contrast(0.82) saturate(0.32);
 }
-.tsb-bat-bar {
-  width: 20px;
-  height: 10px;
-  border: 1.5px solid rgba(255, 255, 255, 0.35);
-  border-radius: 2px;
-  padding: 1.5px;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
+.tesla-map.day .tesla-tiles { filter: saturate(0.72) contrast(0.96) brightness(1.02); }
+.tesla-map.rainbow .tesla-tiles {
+  filter: invert(1) hue-rotate(188deg) saturate(2.6) contrast(1.05);
+  animation: teslaRainbow 9s linear infinite;
 }
-.tsb-bat-fill {
-  height: 100%;
-  background: rgba(255, 255, 255, 0.7);
-  border-radius: 1px;
-  transition: width 0.5s;
+@keyframes teslaRainbow {
+  to { filter: invert(1) hue-rotate(548deg) saturate(2.6) contrast(1.05); }
 }
-.tsb-bat-bar::after {
-  content: "";
+
+.tesla .leaflet-container { background: #0b0b0c; font-family: inherit; }
+.tesla .leaflet-control-attribution {
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--dim-2);
+  font-size: 10px;
+  padding: 2px 6px;
+}
+.tesla .leaflet-control-attribution a { color: var(--dim); }
+
+.tesla-puck { width: 30px; height: 30px; display: grid; place-items: center; }
+.tesla-puck span {
+  width: 0; height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-bottom: 20px solid var(--blue);
+  filter: drop-shadow(0 0 10px rgba(62, 106, 225, 0.8));
+}
+
+/* ── status strip ──────────────────────────────────────────────────── */
+
+.tesla-status {
   position: absolute;
-  right: -4px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 2px;
-  height: 5px;
-  background: rgba(255, 255, 255, 0.4);
-  border-radius: 0 1px 1px 0;
+  top: 0; right: 0;
+  display: flex; align-items: center; gap: 0.95rem;
+  padding: 0.75rem 1.1rem;
+  z-index: 6;
+  color: var(--dim);
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
+  pointer-events: auto;
 }
+.tst-ic { flex: none; }
+.tst-ic.on { color: var(--blue-soft); }
+.tst-ic.btn { cursor: pointer; }
+.tst-ic.btn:hover { color: var(--text); }
+.tst-temp { font-size: 13px; }
+.tst-time { font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+.tst-profile {
+  display: flex; align-items: center; gap: 0.4rem;
+  padding: 0.3rem 0.65rem; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08); color: var(--text); font-size: 13px;
+}
+.tst-profile:hover { background: rgba(255, 255, 255, 0.14); }
 
-.tsb-center-info {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.tsb-time {
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.85);
-  font-weight: 400;
-}
-.tsb-temp {
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.5);
-}
-.tsb-right {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.tsb-profile {
-  font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.5);
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-.tsb-daynight {
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.4);
-  font-size: 0.85rem;
-  cursor: pointer;
-  padding: 0.1rem;
-  transition: color 0.2s;
-}
-.tsb-daynight:hover {
-  color: #fff;
-}
+/* ── left column ───────────────────────────────────────────────────── */
 
-/* ── MAIN BODY ── */
-.tesla-body {
-  display: grid;
-  grid-template-columns: 42% 58%;
-  flex: 1;
-  min-height: 0;
-}
-
-/* ── LEFT PANEL — car + music ── */
 .tesla-left {
-  display: flex;
-  flex-direction: column;
-  background: #131313;
-  border-right: 1px solid rgba(255, 255, 255, 0.04);
-  position: relative;
-  overflow: hidden;
+  grid-column: 1; grid-row: 1;
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--black);
+  border-right: 1px solid var(--line);
+}
+.tleft-top { position: relative; padding: 0.9rem 1rem 0; }
+
+.tgear {
+  position: absolute; left: 0.55rem; top: 1.1rem;
+  display: flex; flex-direction: column; gap: 0.1rem; z-index: 2;
+}
+.tgear-b {
+  width: 28px; height: 30px; border-radius: 6px;
+  font-size: 15px; font-weight: 500; color: var(--dim-2);
+  letter-spacing: 0.02em;
+}
+.tgear-b.on { color: var(--text); background: rgba(255, 255, 255, 0.12); }
+.tgear-b:hover { color: var(--text); }
+
+.tcar { position: relative; height: clamp(190px, 28vh, 280px); margin: 0 0 0.2rem; }
+.tcar-3d { position: absolute; inset: 0; }
+.tcar-3d canvas { display: block; width: 100% !important; height: 100% !important; }
+.tcar-speed {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: baseline; gap: 0.3rem; z-index: 2;
+}
+.tcar-mph { font-size: 40px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+.tcar-unit { font-size: 11px; letter-spacing: 0.14em; color: var(--dim); }
+.tcar-flag {
+  position: absolute; font-size: 11px; color: var(--blue-soft);
+  background: rgba(62, 106, 225, 0.14); border: 1px solid rgba(62, 106, 225, 0.4);
+  padding: 0.18rem 0.45rem; border-radius: 4px; z-index: 2;
+}
+.tcar-flag.frunk { left: 0.4rem; bottom: 2.4rem; }
+.tcar-flag.trunk { right: 0.4rem; bottom: 2.4rem; }
+.tcar-flag.port { right: 0.4rem; top: 0.4rem; }
+.tcar-lock {
+  position: absolute; right: 0.4rem; bottom: 0.4rem; z-index: 2;
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.08); color: var(--text);
+}
+.tcar-lock.open { color: var(--blue-soft); background: rgba(62, 106, 225, 0.18); }
+
+.tbattery { display: flex; align-items: center; gap: 0.55rem; padding: 0 0.1rem 0.85rem; }
+.tbat-glyph {
+  position: relative; width: 44px; height: 17px; border-radius: 3px;
+  border: 1.5px solid var(--dim); padding: 2px;
+}
+.tbat-glyph::after {
+  content: ""; position: absolute; right: -4px; top: 50%; transform: translateY(-50%);
+  width: 2.5px; height: 7px; border-radius: 0 2px 2px 0; background: var(--dim);
+}
+.tbat-fill { display: block; height: 100%; border-radius: 1px; background: var(--text); }
+.tbat-pct { font-size: 14px; font-variant-numeric: tabular-nums; }
+.tbat-range { font-size: 13px; color: var(--dim); margin-left: auto; }
+
+.tcard-area {
+  flex: 1; min-height: 0; overflow-y: auto;
+  border-top: 1px solid var(--line);
+  padding: 0.9rem 1rem 1rem;
 }
 
-/* Car visualization takes up most of left */
-.car-viz {
-  flex: 1;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
+/* ── media card ────────────────────────────────────────────────────── */
+
+.tmedia { display: grid; grid-template-columns: 56px 1fr; gap: 0.75rem 0.8rem; align-items: center; }
+.tmedia-art {
+  width: 56px; height: 56px; border-radius: 6px; overflow: hidden;
+  background: var(--panel-2); display: grid; place-items: center; color: var(--dim);
+}
+.tmedia-art img { width: 100%; height: 100%; object-fit: cover; }
+.tmedia-meta { min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.tmedia-title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tmedia-artist { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tmedia-ctl { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 1.4rem; }
+.tmedia-ctl button { color: var(--dim); }
+.tmedia-ctl button:hover { color: var(--text); }
+.tmedia-ctl .big {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--text); color: #000;
+}
+.tmedia-more {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 0.3rem;
+  font-size: 12px; color: var(--dim); padding: 0.35rem;
+}
+.tmedia-more:hover { color: var(--text); }
+.tmedia-connect {
+  grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 0.3rem;
+  padding: 1.4rem 1rem; border: 1px dashed var(--line); border-radius: 10px; color: var(--text);
+}
+.tmedia-connect small { color: var(--dim); font-size: 11px; }
+.tmedia-connect:hover { border-color: var(--blue); }
+
+/* ── nav card ──────────────────────────────────────────────────────── */
+
+.tnav { display: flex; flex-direction: column; gap: 0.7rem; }
+.tnav-search {
+  display: flex; align-items: center; gap: 0.5rem;
+  background: var(--panel-2); border-radius: 8px; padding: 0.6rem 0.7rem; color: var(--dim);
+}
+.tnav-search input {
+  flex: 1; min-width: 0; background: none; border: none; color: var(--text); font: inherit;
+}
+.tnav-search input::placeholder { color: var(--dim-2); }
+.tnav-search input:focus { outline: none; }
+.tnav-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.tnav-quick button {
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  background: var(--panel-2); border-radius: 8px; padding: 0.6rem; font-size: 13px;
+}
+.tnav-quick button:hover { background: #26262a; }
+.tnav-recents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tnav-recents button {
+  display: flex; align-items: center; gap: 0.55rem; width: 100%; text-align: left;
+  padding: 0.6rem 0.2rem; font-size: 13px; color: var(--dim);
+  border-bottom: 1px solid var(--line);
+}
+.tnav-recents button:hover { color: var(--text); }
+.tnav-active {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+  background: rgba(62, 106, 225, 0.16); border: 1px solid rgba(62, 106, 225, 0.4);
+  border-radius: 8px; padding: 0.55rem 0.7rem; font-size: 13px;
+}
+.tnav-active button { color: var(--blue-soft); font-size: 12px; }
+
+/* ── dock ──────────────────────────────────────────────────────────── */
+
+.tesla-dock {
+  grid-column: 1 / -1; grid-row: 2;
+  display: flex; align-items: center; gap: 0.25rem;
+  padding: 0 0.7rem;
+  background: var(--black);
+  border-top: 1px solid var(--line);
+  z-index: 8;
+}
+.tdk {
+  flex: none; width: 44px; height: 44px; border-radius: 8px;
+  display: grid; place-items: center; position: relative; color: var(--text);
+}
+.tdk:hover { background: rgba(255, 255, 255, 0.09); }
+.tdk.on { color: var(--blue-soft); background: rgba(62, 106, 225, 0.16); }
+.tdk-sep { width: 1px; height: 26px; background: var(--line); margin: 0 0.4rem; flex: none; }
+.tdk-spacer { flex: 1 1 auto; min-width: 0.5rem; }
+.tdk-apps { display: flex; gap: 0.25rem; }
+.tdk-seat .tdk-level { position: absolute; bottom: 5px; display: flex; gap: 2px; }
+.tdk-level i { width: 4px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.22); }
+.tdk-level i.lit { background: currentColor; }
+.tdk-temp { display: flex; align-items: center; flex: none; }
+.tdk-temp button { width: 30px; height: 44px; display: grid; place-items: center; color: var(--dim); }
+.tdk-temp button:hover { color: var(--text); }
+.tdk-tempval {
+  width: auto !important; min-width: 48px; font-size: 16px; color: var(--text) !important;
+  font-variant-numeric: tabular-nums;
+}
+.tdk-vol { position: relative; display: flex; align-items: center; }
+.tdk-volslider {
+  position: absolute; bottom: 54px; right: 0; width: 150px;
+  background: var(--panel); padding: 0.7rem; border-radius: 8px;
+  border: 1px solid var(--line); accent-color: var(--blue-soft);
+}
+.tdk-exit {
+  flex: none; margin-left: 0.4rem; padding: 0 0.7rem; height: 44px;
+  display: grid; place-items: center; color: var(--dim-2);
+  font-size: 12px; text-decoration: none; border-radius: 8px;
+}
+.tdk-exit:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
+
+/* ── panels ────────────────────────────────────────────────────────── */
+
+.tpanel {
+  position: absolute; z-index: 20;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 30px 80px -24px rgba(0, 0, 0, 0.95);
+  animation: tslideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes tslideUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.tpanel-controls {
+  left: 0; right: 0; bottom: 58px; top: 0;
+  display: grid; grid-template-columns: 210px 1fr;
+  border-radius: 0; border-left: none; border-right: none;
+}
+.tpanel-rail {
+  display: flex; flex-direction: column; gap: 0.15rem; padding: 1rem 0.6rem;
+  border-right: 1px solid var(--line); overflow-y: auto;
+}
+.trail-btn {
+  display: flex; align-items: center; gap: 0.6rem; width: 100%;
+  padding: 0.65rem 0.7rem; border-radius: 8px; font-size: 13px; color: var(--dim); text-align: left;
+}
+.trail-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+.trail-btn.on { color: var(--text); background: rgba(255, 255, 255, 0.11); }
+.tpanel-body { position: relative; overflow-y: auto; padding: 1.4rem 1.6rem 2rem; }
+.tpanel-close {
+  position: absolute; top: 0.9rem; right: 1.1rem; z-index: 2;
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.08); color: var(--text);
+}
+.tpanel-close.static { position: static; width: 32px; height: 32px; }
+.tpanel-close:hover { background: rgba(255, 255, 255, 0.16); }
+
+.tquick { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 0.75rem; max-width: 1000px; }
+.ttile {
+  display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+  padding: 1.15rem 0.7rem; border-radius: 10px; color: var(--text);
+  background: var(--panel-2); border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.ttile:hover { background: #26262a; }
+.ttile.on { background: rgba(62, 106, 225, 0.2); border-color: rgba(62, 106, 225, 0.55); color: var(--blue-soft); }
+.ttile-label { font-size: 12.5px; }
+.ttile-sub { font-size: 11px; color: var(--dim); }
+.ttile.on .ttile-sub { color: rgba(91, 140, 255, 0.75); }
+
+.tlist { display: flex; flex-direction: column; max-width: 760px; }
+.trow { display: flex; align-items: center; gap: 0.85rem; padding: 0.95rem 0; border-bottom: 1px solid var(--line); }
+.trow-ic { flex: none; color: var(--dim); }
+.trow-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.12rem; }
+.trow-label { font-size: 14px; }
+.trow-hint { font-size: 11.5px; color: var(--dim); }
+.trow-ctl { flex: none; }
+
+.tsw { width: 48px; height: 28px; border-radius: 999px; background: #39393d; padding: 3px; display: flex; }
+.tsw.on { background: var(--blue); justify-content: flex-end; }
+.tsw-knob { width: 22px; height: 22px; border-radius: 50%; background: #fff; }
+
+.tseg { display: inline-flex; background: #2c2c2e; border-radius: 8px; padding: 2px; }
+.tseg-btn { padding: 0.4rem 0.75rem; border-radius: 6px; font-size: 12.5px; color: var(--dim); }
+.tseg-btn.on { background: #48484a; color: var(--text); }
+
+.tstep { display: inline-flex; align-items: center; gap: 0.3rem; background: #2c2c2e; border-radius: 8px; padding: 0.2rem; }
+.tstep button { width: 30px; height: 28px; display: grid; place-items: center; color: var(--dim); border-radius: 6px; }
+.tstep button:hover { color: var(--text); background: #3a3a3c; }
+.tstep span { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.tslider { display: inline-flex; align-items: center; gap: 0.6rem; }
+.tslider input { width: 170px; accent-color: var(--blue-soft); }
+.tslider-val { font-size: 12px; color: var(--dim); min-width: 34px; font-variant-numeric: tabular-nums; }
+
+.tbtn { padding: 0.45rem 0.9rem; border-radius: 7px; background: #2c2c2e; font-size: 13px; }
+.tbtn:hover { background: #3a3a3c; }
+.tbtn-wide { width: 100%; max-width: 320px; margin-top: 1rem; padding: 0.75rem; }
+
+.tcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0.6rem; margin-top: 1.2rem; max-width: 760px; }
+.tcard { background: var(--panel-2); border-radius: 9px; padding: 0.75rem 0.85rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.tcard-k { font-size: 11px; color: var(--dim); }
+.tcard-v { font-size: 15px; font-variant-numeric: tabular-nums; }
+
+.ttire { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; max-width: 520px; margin-bottom: 1rem; }
+.ttire-cell { background: var(--panel-2); border-radius: 9px; padding: 0.8rem; display: flex; flex-direction: column; align-items: center; gap: 0.1rem; }
+.ttire-pos { font-size: 11px; color: var(--dim); }
+.ttire-psi { font-size: 22px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.ttire-unit { font-size: 10px; color: var(--dim); letter-spacing: 0.1em; }
+
+.tsoftware { max-width: 720px; }
+.tsw-head { display: flex; align-items: baseline; gap: 0.8rem; margin-bottom: 0.6rem; }
+.tsw-ver { font-size: 26px; font-weight: 300; }
+.tsw-car { font-size: 13px; color: var(--dim); }
+.tsw-note { font-size: 13px; line-height: 1.65; color: var(--dim); max-width: 60ch; margin: 0; }
+
+/* ── climate ───────────────────────────────────────────────────────── */
+
+.tpanel-climate {
+  left: 0.7rem; right: auto; bottom: 66px; width: min(420px, calc(100vw - 1.4rem));
+  border-radius: 14px; padding: 1rem 1.1rem 1.2rem;
+  display: flex; flex-direction: column; gap: 0.9rem;
+}
+.tclimate-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.tclimate-temps { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; }
+.tclimate-dial { background: var(--panel-2); border-radius: 10px; padding: 0.6rem; text-align: center; }
+.tcd-label { font-size: 11px; color: var(--dim); }
+.tcd-row { display: flex; align-items: center; justify-content: space-between; margin-top: 0.2rem; }
+.tcd-row button { width: 34px; height: 34px; display: grid; place-items: center; color: var(--dim); border-radius: 7px; }
+.tcd-row button:hover { color: var(--text); background: #3a3a3c; }
+.tcd-val { font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.tclimate-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.tclimate-grid .ttile { padding: 0.7rem 0.4rem; }
+.tclimate-grid .ttile-label { font-size: 11px; text-align: center; }
+.tclimate-fan { display: flex; align-items: center; gap: 0.7rem; color: var(--dim); }
+.tclimate-fan input { flex: 1; accent-color: var(--blue-soft); }
+.tclimate-fan span { min-width: 26px; text-align: right; font-size: 13px; color: var(--text); }
+.tclimate-seats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.tseat {
+  display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+  background: var(--panel-2); border-radius: 10px; padding: 0.7rem 0.4rem; color: var(--text);
+}
+.tseat.on { background: rgba(62, 106, 225, 0.2); color: var(--blue-soft); }
+.tseat-label { font-size: 10.5px; color: var(--dim); text-align: center; }
+.tseat.on .tseat-label { color: rgba(91, 140, 255, 0.8); }
+.tseat-level { display: flex; gap: 3px; }
+.tseat-level i { width: 10px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.2); }
+.tseat-level i.lit { background: currentColor; }
+.tseat-word { font-size: 11px; }
+
+/* ── apps ──────────────────────────────────────────────────────────── */
+
+.tapp { display: flex; flex-direction: column; gap: 0.8rem; }
+.tapp-head { display: flex; align-items: center; gap: 0.5rem; font-size: 14px; color: var(--dim); }
+.tapp-head span { color: var(--text); }
+.tapp-note { font-size: 11.5px; color: var(--dim); margin: 0; line-height: 1.5; }
+
+.tenergy-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.tenergy-stats > div { background: var(--panel-2); border-radius: 8px; padding: 0.55rem 0.65rem; display: flex; flex-direction: column; }
+.tenergy-chart { width: 100%; height: 120px; display: block; }
+.tenergy-axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--dim-2); }
+
+.tcalls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tcalls li { display: flex; align-items: center; gap: 0.7rem; padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
+.tcall-av {
+  width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: var(--panel-2); font-size: 12px; color: var(--dim);
+}
+.tcall-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tcall-name { font-size: 13px; }
+.tcall-when { font-size: 11px; color: var(--dim); }
+.tcall-when.missed { color: var(--red); }
+.tcall-go { color: var(--dim); flex: none; }
+
+.tagenda { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.tagenda li { display: flex; gap: 0.8rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+.tag-time { font-size: 12px; color: var(--dim); min-width: 42px; font-variant-numeric: tabular-nums; }
+.tag-body { display: flex; flex-direction: column; min-width: 0; }
+.tag-name { font-size: 13px; }
+.tag-where { font-size: 11px; color: var(--dim); }
+
+.tcam { width: 100%; height: 190px; border-radius: 10px; display: block; background: #0d0f12; }
+
+.ttoy-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.ttoy { background: var(--panel-2); border-radius: 10px; padding: 0.8rem 0.6rem; display: flex; flex-direction: column; gap: 0.15rem; }
+.ttoy.on { background: rgba(62, 106, 225, 0.2); color: var(--blue-soft); }
+.ttoy-label { font-size: 12.5px; }
+.ttoy-sub { font-size: 10.5px; color: var(--dim); }
+.tsketch { display: flex; flex-direction: column; gap: 0.5rem; }
+.tsketch-bar { display: flex; align-items: center; gap: 0.4rem; }
+.tsketch-sw { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; }
+.tsketch-sw.on { border-color: #fff; }
+.tsketch-pad { width: 100%; height: 170px; border-radius: 10px; background: #17181c; touch-action: none; cursor: crosshair; }
+.tfire { width: 100%; height: 180px; border-radius: 10px; background: #0a0607; display: block; }
+
+.tpanel-spotify {
+  left: 0.7rem; right: 0.7rem; top: 0.7rem; bottom: 66px;
+  border-radius: 14px; overflow: hidden; padding-top: 0;
+}
+.tpanel-spotify > :not(.tpanel-close) { height: 100%; overflow: auto; }
+
+/* ── day mode ──────────────────────────────────────────────────────── */
+
+.tesla.day {
+  --black: #f2f2f4;
+  --panel: #ffffff;
+  --panel-2: #e8e8ec;
+  --line: rgba(0, 0, 0, 0.12);
+  --text: #111113;
+  --dim: #6b6b70;
+  --dim-2: #9a9aa0;
+}
+.tesla.day .tsw { background: #c6c6cb; }
+.tesla.day .tseg { background: #dcdce1; }
+.tesla.day .tseg-btn.on { background: #fff; }
+.tesla.day .tstep { background: #dcdce1; }
+.tesla.day .tbtn { background: #dcdce1; }
+.tesla.day .ttile:hover { background: #dcdce1; }
+.tesla.day .ttile { border-color: rgba(0, 0, 0, 0.1); }
+.tesla.day .tdk:hover { background: rgba(0, 0, 0, 0.07); }
+.tesla.day .tst-profile { background: rgba(0, 0, 0, 0.07); }
+.tesla.day .tesla-status { background: linear-gradient(to bottom, rgba(242, 242, 244, 0.85), rgba(242, 242, 244, 0)); }
+.tesla.day .tcar-lock { background: rgba(0, 0, 0, 0.07); }
+.tesla.day .tsketch-pad { background: #fff; }
+.tesla.day .leaflet-control-attribution { background: rgba(255, 255, 255, 0.72); color: #55555a; }
+.tesla.day .leaflet-control-attribution a { color: #3a3a40; }
+
+/* ── narrow screens ────────────────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .tesla { grid-template-columns: 1fr; grid-template-rows: minmax(0, 46%) 1fr 56px; }
+  .tesla-mapwrap { grid-column: 1; grid-row: 1; }
+  .tesla-left { grid-column: 1; grid-row: 2; border-right: none; border-top: 1px solid var(--line); }
+  .tesla-dock { grid-row: 3; overflow-x: auto; }
+  .tpanel-controls { grid-template-columns: 1fr; bottom: 56px; }
+  .tpanel-rail { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); padding: 0.6rem; }
+  .trail-btn { flex: none; }
+  .trail-btn span { display: none; }
+  .tdk-exit { display: none; }
 }
 
-/* Frunk / Trunk labels */
-.car-label {
-  position: absolute;
-  font-size: 0.62rem;
-  color: rgba(255, 255, 255, 0.5);
-  line-height: 1.3;
-}
-.car-label-frunk {
-  top: 22%;
-  left: 8%;
-}
-.car-label-trunk {
-  top: 22%;
-  right: 8%;
-}
-.car-label strong {
-  display: block;
-  font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.85);
-  font-weight: 500;
-}
-.car-label-line {
-  position: absolute;
-  width: 1px;
-  background: rgba(255, 255, 255, 0.15);
-}
-
-/* Charging/lock indicator */
-.car-status-icon {
-  position: absolute;
-  top: 12%;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.4);
-}
-.car-charging-line {
-  position: absolute;
-  right: 28%;
-  top: 35%;
-  font-size: 1rem;
-  color: #f5a623;
-}
-
-/* ── MUSIC BAR — bottom of left panel ── */
-.music-strip {
-  background: #1e1e1e;
-  flex-shrink: 0;
-  padding: 0.6rem 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-}
-.music-now-playing {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
-}
-.music-art {
-  width: 30px;
-  height: 30px;
-  border-radius: 3px;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-.music-art-placeholder {
-  width: 30px;
-  height: 30px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.3);
-}
-.music-info {
-  min-width: 0;
-}
-.music-title {
-  font-size: 0.72rem;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: #fff;
-}
-.music-artist {
-  font-size: 0.62rem;
-  color: rgba(255, 255, 255, 0.4);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.music-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  justify-content: flex-end;
-}
-.music-ctrl-btn {
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.5);
-  cursor: pointer;
-  font-size: 0.85rem;
-  padding: 0.15rem;
-  transition: color 0.15s;
-}
-.music-ctrl-btn:hover {
-  color: #fff;
-}
-.music-ctrl-btn.play {
-  width: 26px;
-  height: 26px;
-  background: #fff;
-  color: #000 !important;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.7rem;
-}
-.music-extra-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-left: 0.5rem;
-}
-.music-extra-btn {
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.3);
-  cursor: pointer;
-  font-size: 0.7rem;
-  padding: 0.15rem;
-  transition: color 0.15s;
-}
-.music-extra-btn:hover {
-  color: rgba(255, 255, 255, 0.7);
-}
-.music-extra-btn.active {
-  color: #fff;
-}
-.music-progress-bar {
-  height: 2px;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 1px;
-  overflow: hidden;
-  margin-top: 0.4rem;
-  grid-column: 1/-1;
-}
-.music-progress-fill {
-  height: 100%;
-  background: #fff;
-  border-radius: 1px;
-  transition: width 0.5s linear;
-}
-
-/* ── RIGHT PANEL — always the map ── */
-.tesla-right {
-  position: relative;
-  overflow: hidden;
-  background: #1c1c1c;
-}
-
-/* Map fills entire right panel */
-.tesla-map-full {
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  inset: 0;
-}
-
-/* Overlay UI on top of the map */
-.map-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-}
-
-/* Navigate search bar overlay */
-.map-nav-bar {
-  pointer-events: all;
-  margin: 0.75rem 0.75rem 0;
-  background: rgba(20, 20, 20, 0.92);
-  backdrop-filter: blur(12px);
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 0.5rem 0.75rem;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-.map-nav-search-icon {
-  font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.4);
-}
-.map-nav-input {
-  flex: 1;
-  background: transparent;
-  border: none;
-  color: #fff;
-  font-size: 0.82rem;
-  outline: none;
-  font-family: "Inter", sans-serif;
-}
-.map-nav-input::placeholder {
-  color: rgba(255, 255, 255, 0.35);
-}
-.map-nav-go {
-  background: #fff;
-  border: none;
-  border-radius: 5px;
-  color: #000;
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.3rem 0.65rem;
-  cursor: pointer;
-  pointer-events: all;
-  transition: opacity 0.15s;
-}
-.map-nav-go:hover {
-  opacity: 0.85;
-}
-
-/* Home / Work quick buttons */
-.map-quicknav {
-  pointer-events: all;
-  display: flex;
-  gap: 0.4rem;
-  margin: 0.4rem 0.75rem 0;
-}
-.map-quick-btn {
-  background: rgba(20, 20, 20, 0.88);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  color: rgba(255, 255, 255, 0.7);
-  font-size: 0.7rem;
-  padding: 0.3rem 0.65rem;
-  cursor: pointer;
-  transition: all 0.15s;
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-family: "Inter", sans-serif;
-}
-.map-quick-btn:hover {
-  background: rgba(40, 40, 40, 0.95);
-  color: #fff;
-}
-
-/* Nav directions overlay (when navigating) */
-.map-directions {
-  pointer-events: all;
-  margin: 0.4rem 0.75rem 0;
-  background: rgba(20, 20, 20, 0.92);
-  backdrop-filter: blur(12px);
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-}
-.map-dir-step {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-.map-dir-step:last-child {
-  border-bottom: none;
-}
-.map-dir-icon {
-  font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.5);
-  flex-shrink: 0;
-}
-.map-dir-text {
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.8);
-  flex: 1;
-}
-.map-dir-dist {
-  font-size: 0.65rem;
-  color: rgba(255, 255, 255, 0.4);
-}
-
-/* Trip info bar at bottom of map */
-.map-trip-bar {
-  pointer-events: all;
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background: rgba(20, 20, 20, 0.92);
-  backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 0.5rem 0.75rem;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-.trip-eta {
-  font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.7);
-}
-.trip-eta strong {
-  font-size: 0.85rem;
-  color: #fff;
-  margin-right: 0.25rem;
-}
-.trip-dest {
-  font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.4);
-  flex: 1;
-}
-.trip-end-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 5px;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 0.65rem;
-  padding: 0.3rem 0.6rem;
-  cursor: pointer;
-  font-family: "Inter", sans-serif;
-  transition: all 0.15s;
-}
-.trip-end-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
-}
-
-/* ── BOTTOM TASKBAR ── */
-.tesla-taskbar {
-  height: 52px;
-  background: #0f0f0f;
-  border-top: 1px solid rgba(255, 255, 255, 0.04);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 1rem;
-  flex-shrink: 0;
-  z-index: 20;
-}
-.taskbar-left {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-.taskbar-center {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-.taskbar-right {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.tb-btn {
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.45);
-  cursor: pointer;
-  font-size: 1rem;
-  padding: 0.4rem 0.5rem;
-  border-radius: 6px;
-  transition: all 0.15s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.tb-btn:hover {
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(255, 255, 255, 0.06);
-}
-.tb-btn.active {
-  color: #fff;
-}
-.tb-btn svg {
-  width: 18px;
-  height: 18px;
-}
-
-.tb-speed {
-  display: flex;
-  align-items: center;
-  gap: 0.2rem;
-  padding: 0 0.5rem;
-}
-.tb-speed-val {
-  font-size: 1.1rem;
-  font-weight: 300;
-  color: rgba(255, 255, 255, 0.85);
-}
-.tb-speed-arr {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.tb-speed-arr button {
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.3);
-  cursor: pointer;
-  font-size: 0.55rem;
-  padding: 0;
-  line-height: 1;
-  transition: color 0.15s;
-}
-.tb-speed-arr button:hover {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.tb-divider {
-  width: 1px;
-  height: 24px;
-  background: rgba(255, 255, 255, 0.08);
-  margin: 0 0.25rem;
-}
-
-.tb-icon-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.15s;
-  font-size: 1rem;
-}
-.tb-icon-green {
-  background: rgba(29, 185, 84, 0.25);
-  color: #22c55e;
-}
-.tb-icon-red {
-  background: rgba(220, 38, 38, 0.25);
-  color: #f87171;
-}
-.tb-icon-blue {
-  background: rgba(59, 130, 246, 0.25);
-  color: #60a5fa;
-}
-.tb-icon-white {
-  background: rgba(255, 255, 255, 0.14);
-  color: rgba(255, 255, 255, 0.85);
-}
-.tb-icon-btn:hover {
-  opacity: 0.8;
-}
-
-.tb-vol-btn {
-  background: transparent;
-  border: none;
-  color: rgba(255, 255, 255, 0.4);
-  cursor: pointer;
-  font-size: 0.9rem;
-  padding: 0.3rem;
-  transition: color 0.15s;
-}
-.tb-vol-btn:hover {
-  color: rgba(255, 255, 255, 0.8);
-}
-
-/* ── SETTINGS OVERLAY ── */
-.settings-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(8px);
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.settings-panel {
-  background: #1a1a1a;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
-  padding: 1.5rem;
-  width: 320px;
-  max-height: 80vh;
-  overflow-y: auto;
-  position: relative;
-  z-index: 10000;
-}
-
-.settings-title {
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.4);
-  margin-bottom: 1rem;
-  font-weight: 500;
-}
-.setting-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.7rem 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-.setting-row:last-child {
-  border-bottom: none;
-}
-.setting-label {
-  font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.7);
-}
-.setting-value {
-  font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.35);
-}
-.setting-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 5px;
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 0.72rem;
-  padding: 0.3rem 0.65rem;
-  cursor: pointer;
-  font-family: "Inter", sans-serif;
-  transition: all 0.15s;
-}
-.setting-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
-}
-.settings-close {
-  width: 100%;
-  margin-top: 1rem;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  color: rgba(255, 255, 255, 0.5);
-  font-size: 0.8rem;
-  padding: 0.6rem;
-  cursor: pointer;
-  font-family: "Inter", sans-serif;
-  transition: all 0.15s;
-}
-.settings-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
-
-/* Spotify panel override inside the music view */
-.spotify-overlay {
-  position: fixed;
-  inset: 0;
-  background: #121212;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-}
-.spotify-overlay-header {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-.spotify-back-btn {
-  background: rgba(255, 255, 255, 0.08);
-  border: none;
-  border-radius: 50%;
-  width: 28px;
-  height: 28px;
-  color: #fff;
-  cursor: pointer;
-  font-size: 0.85rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.spotify-overlay-title {
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: #fff;
-}
-.spotify-overlay-body {
-  flex: 1;
-  overflow: hidden;
-}
-
-/* Loading */
-.tesla-loading {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  height: 100vh;
-  background: #0a0a0a;
-}
-.loading-spinner {
-  width: 28px;
-  height: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-top-color: rgba(255, 255, 255, 0.6);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-.loading-text {
-  font-size: 0.65rem;
-  letter-spacing: 0.18em;
-  color: rgba(255, 255, 255, 0.3);
-  text-transform: uppercase;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Leaflet overrides */
-.leaflet-popup-content-wrapper {
-  background: #1a1a1a !important;
-  color: #fff !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 8px !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6) !important;
-}
-.leaflet-popup-tip {
-  background: #1a1a1a !important;
-}
-.leaflet-control-zoom a {
-  background: rgba(20, 20, 20, 0.9) !important;
-  color: #fff !important;
-  border-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-/* Brightness overlay */
-.tesla-wrapper::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background: #000;
-  opacity: var(--brightness-overlay, 0);
-  pointer-events: none;
-  z-index: 998;
-}
-
-/* Day mode */
-.tesla-wrapper.day-mode {
-  background: #f0f0eb;
-  color: #1a1a1a;
-}
-.tesla-wrapper.day-mode .tesla-statusbar,
-.tesla-wrapper.day-mode .tesla-left,
-.tesla-wrapper.day-mode .tesla-taskbar {
-  background: #fff;
-  border-color: rgba(0, 0, 0, 0.06);
-}
-.tesla-wrapper.day-mode .tsb-prnd .prnd-letter {
-  color: rgba(0, 0, 0, 0.25);
-}
-.tesla-wrapper.day-mode .tsb-prnd .prnd-letter.active {
-  color: #1a1a1a;
-}
-.tesla-wrapper.day-mode .tsb-time {
-  color: rgba(0, 0, 0, 0.8);
-}
-.tesla-wrapper.day-mode .tsb-temp,
-.tesla-wrapper.day-mode .tsb-bat-pct {
-  color: rgba(0, 0, 0, 0.4);
-}
-.tesla-wrapper.day-mode .tsb-bat-bar {
-  border-color: rgba(0, 0, 0, 0.3);
-}
-.tesla-wrapper.day-mode .tsb-bat-bar::after {
-  background: rgba(0, 0, 0, 0.3);
-}
-.tesla-wrapper.day-mode .tsb-bat-fill {
-  background: #1a1a1a;
-}
-.tesla-wrapper.day-mode .music-strip {
-  background: #e8e8e4;
-  border-top-color: rgba(0, 0, 0, 0.06);
-}
-.tesla-wrapper.day-mode .music-title {
-  color: #1a1a1a;
-}
-.tesla-wrapper.day-mode .music-artist {
-  color: rgba(0, 0, 0, 0.5);
-}
-.tesla-wrapper.day-mode .music-ctrl-btn {
-  color: rgba(0, 0, 0, 0.4);
-}
-.tesla-wrapper.day-mode .music-ctrl-btn.play {
-  background: #1a1a1a;
-  color: #fff !important;
-}
-.tesla-wrapper.day-mode .music-extra-btn {
-  color: rgba(0, 0, 0, 0.35);
-}
-.tesla-wrapper.day-mode .music-extra-btn.active {
-  color: #1a1a1a;
-}
-.tesla-wrapper.day-mode .music-art-placeholder {
-  background: rgba(0, 0, 0, 0.08);
-  color: rgba(0, 0, 0, 0.3);
-}
-.tesla-wrapper.day-mode .music-progress-bar {
-  background: rgba(0, 0, 0, 0.1);
-}
-.tesla-wrapper.day-mode .music-progress-fill {
-  background: #1a1a1a;
-}
-.tesla-wrapper.day-mode .tb-btn {
-  color: rgba(0, 0, 0, 0.4);
-}
-.tesla-wrapper.day-mode .tb-btn:hover {
-  background: rgba(0, 0, 0, 0.05);
-  color: rgba(0, 0, 0, 0.8);
-}
-.tesla-wrapper.day-mode .tb-btn.active {
-  color: #1a1a1a;
-}
-.tesla-wrapper.day-mode .tb-speed-val {
-  color: rgba(0, 0, 0, 0.8);
-}
-.tesla-wrapper.day-mode .tb-divider {
-  background: rgba(0, 0, 0, 0.08);
-}
-.tesla-wrapper.day-mode .tb-vol-btn {
-  color: rgba(0, 0, 0, 0.4);
-}
-.tesla-wrapper.day-mode .tb-icon-white {
-  background: rgba(0, 0, 0, 0.08);
-  color: rgba(0, 0, 0, 0.6);
-}
-.tesla-wrapper.day-mode .map-nav-bar,
-.tesla-wrapper.day-mode .map-quick-btn,
-.tesla-wrapper.day-mode .map-directions,
-.tesla-wrapper.day-mode .map-trip-bar {
-  background: rgba(255, 255, 255, 0.95);
-  border-color: rgba(0, 0, 0, 0.08);
-}
-.tesla-wrapper.day-mode .map-nav-input {
-  color: #1a1a1a;
-}
-.tesla-wrapper.day-mode .map-nav-input::placeholder {
-  color: rgba(0, 0, 0, 0.3);
-}
-.tesla-wrapper.day-mode .map-nav-search-icon {
-  color: rgba(0, 0, 0, 0.3);
-}
-.tesla-wrapper.day-mode .map-quick-btn {
-  color: rgba(0, 0, 0, 0.6);
-}
-.tesla-wrapper.day-mode .map-quick-btn:hover {
-  background: rgba(0, 0, 0, 0.05);
-  color: #1a1a1a;
-}
-.tesla-wrapper.day-mode .trip-eta {
-  color: rgba(0, 0, 0, 0.6);
-}
-.tesla-wrapper.day-mode .trip-eta strong {
-  color: #1a1a1a;
-}
-.tesla-wrapper.day-mode .trip-dest {
-  color: rgba(0, 0, 0, 0.4);
-}
-.tesla-wrapper.day-mode .car-label {
-  color: rgba(0, 0, 0, 0.4);
-}
-.tesla-wrapper.day-mode .car-label strong {
-  color: rgba(0, 0, 0, 0.7);
-}
-.tesla-wrapper.day-mode .tesla-right {
-  background: #e8e8e4;
+@media (prefers-reduced-motion: reduce) {
+  .tpanel { animation: none; }
+  .tesla-map.rainbow .tesla-tiles { animation: none; }
 }
