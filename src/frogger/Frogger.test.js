@@ -37,7 +37,7 @@ test("the chrome still renders when the board cannot", () => {
   );
   // The three difficulties are the claim the page makes about the opponent,
   // so they have to survive a dead canvas.
-  for (const label of ["Cautious", "Sharp", "Perfect"]) {
+  for (const label of ["Easy", "Medium", "Hard"]) {
     expect(screen.getByText(label)).toBeInTheDocument();
   }
   expect(screen.getByText("Crossing")).toBeInTheDocument();

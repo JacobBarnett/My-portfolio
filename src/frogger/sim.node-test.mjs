@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   COLS, ROWS, GOAL_ROW, MOVE_TICKS, SAFE_ROWS, START,
-  TICK_HZ, makeWorld, blocked, hopKills, step, initialState, replay,
+  TICK_HZ, FORGIVE, ROADS, makeWorld, blocked, hopKills, step, initialState, replay,
 } from "./sim.mjs";
 import { plan, dangerMap } from "./solver.mjs";
 
@@ -167,4 +167,83 @@ test("a frog cannot move twice inside one move window", () => {
   }
   s = step(s, "left");
   assert.equal(s.col, after - 1, "the cooldown never expired");
+});
+
+test("every road of every difficulty is crossable", () => {
+  // The gap allocator is what makes this true, and it is per-road: easy puts
+  // two cars in a lane and hard puts three at nearly twice the speed, so each
+  // tuning has to be checked on its own. An uncrossable board is not a hard
+  // board, it is a broken one, and the only way to find one is to solve them.
+  for (const road of Object.values(ROADS)) {
+    for (let seed = 1; seed <= 60; seed++) {
+      const world = makeWorld(seed, road);
+      const p = plan(world, START.row, START.col, 1, TICK_HZ * 45);
+      assert.ok(p.reachedGoal, `${road.key} seed ${seed} has no route`);
+
+      const byTick = new Map(p.schedule.map((e) => [e.tick, e.move]));
+      let st = initialState(world);
+      while (!st.won && st.tick < p.endTick + MOVE_TICKS) {
+        st = step(st, byTick.get(st.tick + 1) ?? null);
+      }
+      assert.equal(st.deaths, 0, `${road.key} seed ${seed} died on its own plan`);
+      assert.equal(st.won, true, `${road.key} seed ${seed} never arrived`);
+    }
+  }
+});
+
+test("the same seed on two roads is two different roads", () => {
+  // The road is part of the world's identity, not a presentation layer on top
+  // of it. If it were not, a replay recorded on easy would silently rerun
+  // against medium's traffic and come out somewhere else.
+  for (let seed = 1; seed <= 20; seed++) {
+    const easy = makeWorld(seed, ROADS.easy);
+    const hard = makeWorld(seed, ROADS.hard);
+    assert.equal(easy.road.key, "easy");
+    assert.equal(hard.road.key, "hard");
+    const speeds = (w) => w.lanes.filter((l) => l.kind === "road").map((l) => l.speed);
+    assert.notDeepEqual(speeds(easy), speeds(hard), `seed ${seed} gave one road twice`);
+    for (const lane of easy.lanes) {
+      if (lane.kind !== "road") continue;
+      assert.ok(lane.speed <= ROADS.easy.speed[1] + 1e-9, "easy lane is over its speed limit");
+      assert.ok(lane.cars.every((c) => c.len === 1), "easy lane has a long vehicle");
+    }
+  }
+});
+
+test("a graze by less than the forgiveness lives, and anything more does not", () => {
+  // A car is drawn a little shorter than the cell it owns, and FORGIVE is the
+  // promise that the overhang nobody can see is the only part that cannot kill
+  // you. Stated as a property of the overlap rather than of the constant: the
+  // frog dies exactly when it is further into the car than the overhang.
+  const lane = { row: 1, kind: "road", dir: 1, speed: 0, cars: [{ len: 1, offset: 0 }] };
+  const world = { lanes: [null, lane] };
+  // The frog owns [0,1) and the car owns [offset, offset+1), so for an offset
+  // just under 1 the two overlap by exactly 1 - offset.
+  const hitAtOverlap = (overlap) => {
+    lane.cars[0].offset = 1 - overlap;
+    return blocked(world, 1, 0, 0);
+  };
+
+  assert.equal(hitAtOverlap(FORGIVE * 0.5), false, "a graze inside the overhang killed the frog");
+  assert.equal(hitAtOverlap(FORGIVE * 0.9), false, "a graze inside the overhang killed the frog");
+  assert.equal(hitAtOverlap(FORGIVE * 1.2), true, "a real overlap was survivable");
+  assert.equal(hitAtOverlap(0.5), true, "half a car deep was survivable");
+  assert.equal(hitAtOverlap(1), true, "dead centre was survivable");
+
+  // And forgiveness must never hollow out a car: a cell a long vehicle sits
+  // squarely on top of is lethal across the whole of it.
+  const bus = { row: 1, kind: "road", dir: 1, speed: 0, cars: [{ len: 3, offset: 0 }] };
+  for (const col of [0, 1, 2]) {
+    assert.equal(blocked({ lanes: [null, bus] }, 1, col, 0), true, `col ${col} inside a bus was safe`);
+  }
+});
+
+test("forgiveness is small enough that it cannot be a strategy", () => {
+  // If it were large a player could stand inside a bumper on purpose, which
+  // would be a bug dressed as a mechanic. A twentieth of a cell either end is
+  // a pixel or two on screen at the size this board is drawn.
+  assert.ok(FORGIVE > 0, "there is no forgiveness at all");
+  assert.ok(FORGIVE < 0.12, `FORGIVE is ${FORGIVE}, wide enough to live in`);
+  // It also must not shorten the shortest car to nothing.
+  assert.ok(1 - 2 * FORGIVE > 0.7, "a one-cell car has lost most of its bite");
 });

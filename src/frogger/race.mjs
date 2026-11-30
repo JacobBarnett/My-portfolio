@@ -3,17 +3,23 @@
 // The player and the AI cross the same traffic from the same seed at the same
 // moment. Nothing else about a Frogger is interesting on a portfolio; this is.
 //
-// The AI is handicapped by how far ahead it is allowed to look, and by nothing
-// else. It is never given worse reflexes, a slower cadence or a random chance
-// of error, because those are fudge factors and a player can feel them. A
-// lookahead horizon is a real property of the search: at four moves it is
-// improvising and it will die, at the full horizon it computes a provably
-// optimal route before it moves and it cannot be beaten. The difficulty
-// setting is the algorithm, not a difficulty setting.
+// A difficulty turns two knobs and no others: how much traffic is on the road,
+// and how far ahead the opponent is allowed to look.
+//
+// The opponent is never given worse reflexes, a slower cadence or a random
+// chance of error, because those are fudge factors and a player can feel them.
+// A lookahead horizon is a real property of the search: at one second it is
+// improvising and it will die, at the full horizon it computes a
+// provably optimal route before it moves and it cannot be beaten. So the
+// opponent half of a difficulty really is the algorithm.
+//
+// The road half is honest about being a difficulty. Easy mode that only nerfs
+// the opponent is not easy -- you still have to cross the same traffic -- so
+// the lanes get slower and emptier as well.
 
 import {
   GOAL_ROW, TICK_HZ, DWELL_TICKS, START,
-  makeWorld, initialState, step,
+  ROADS, makeWorld, initialState, step,
 } from "./sim.mjs";
 import { plan } from "./solver.mjs";
 
@@ -21,48 +27,71 @@ import { plan } from "./solver.mjs";
 export const COUNTDOWN_TICKS = 3 * TICK_HZ;
 
 /**
- * The horizon is in ticks of traffic the search may look at, and it is the
- * only thing that separates these three. None of them has worse reflexes, a
- * slower cadence or a dice roll attached.
+ * `horizon` is how many ticks of traffic the search may look at. `road` is one
+ * of the tunings in sim.mjs and decides what is coming at both of you.
  */
 export const DIFFICULTIES = {
-  cautious: {
-    key: "cautious",
-    label: "Cautious",
-    horizon: 45,
-    seconds: 45 / TICK_HZ,
-    blurb: "Sees three quarters of a second. Improvises, and gets it wrong.",
+  easy: {
+    key: "easy",
+    label: "Easy",
+    road: ROADS.easy,
+    horizon: 60,
+    seconds: 60 / TICK_HZ,
+    traffic: "Two short cars a lane, none of them quick",
+    blurb:
+      "Light traffic at a walking pace, and wide gaps to stand in. The opponent "
+      + "sees one second ahead, improvises, and gets it wrong about three times "
+      + "a crossing.",
   },
-  sharp: {
-    key: "sharp",
-    label: "Sharp",
-    horizon: 150,
-    seconds: 150 / TICK_HZ,
-    blurb: "Sees two and a half seconds. Rarely caught out.",
+  medium: {
+    key: "medium",
+    label: "Medium",
+    road: ROADS.medium,
+    horizon: 120,
+    seconds: 120 / TICK_HZ,
+    traffic: "Three cars a lane at a real pace",
+    blurb:
+      "Busier lanes moving at a pace you have to read rather than walk through. "
+      + "The opponent sees two seconds ahead, which is enough to be caught out "
+      + "a couple of times a crossing but not often enough to be safe to race.",
   },
-  perfect: {
-    key: "perfect",
-    label: "Perfect",
+  hard: {
+    key: "hard",
+    label: "Hard",
+    road: ROADS.hard,
     horizon: 2700,
     seconds: 2700 / TICK_HZ,
-    blurb: "Solves the whole crossing before it moves. Cannot be killed.",
+    traffic: "Three cars a lane, fast, and tight gaps",
+    blurb:
+      "Fast, dense traffic with barely a frog's width of standing room. The "
+      + "opponent solves the whole crossing before it moves and cannot be killed.",
   },
 };
 
-export const DEFAULT_DIFFICULTY = "sharp";
+export const DEFAULT_DIFFICULTY = "medium";
 
 /** Plan for the AI from where it stands, and keep the route for drawing. */
-function makePlan(world, frog, atTick, difficulty) {
-  const d = DIFFICULTIES[difficulty];
-  return plan(world, frog.row, frog.col, atTick, d.horizon, { partial: true });
+function makePlan(world, frog, atTick, horizon) {
+  return plan(world, frog.row, frog.col, atTick, horizon, { partial: true });
 }
 
-export function createRace(seed, difficulty = DEFAULT_DIFFICULTY) {
+/**
+ * `opts` lets the road and the horizon be set apart from the difficulty they
+ * normally arrive together in. Nothing in the game uses it; it is there so the
+ * claim that more lookahead crosses faster can be tested on one fixed road,
+ * which is the only way that comparison means anything once a difficulty
+ * changes the traffic too.
+ */
+export function createRace(seed, difficulty = DEFAULT_DIFFICULTY, opts = {}) {
   if (!DIFFICULTIES[difficulty]) throw new Error(`unknown difficulty: ${difficulty}`);
-  const world = makeWorld(seed);
+  const d = DIFFICULTIES[difficulty];
+  const road = opts.road ?? d.road;
+  const horizon = opts.horizon ?? d.horizon;
+  const world = makeWorld(seed, road);
   return {
     seed,
     difficulty,
+    horizon,
     world,
     tick: 0,
     countdown: COUNTDOWN_TICKS,
@@ -101,7 +130,7 @@ export function stepRace(race, input = null) {
   }
 
   if (r.ai.alive && r.aiNeedsPlan && tick >= r.aiNextPlanAt) {
-    const p = makePlan(r.world, r.ai, tick, r.difficulty);
+    const p = makePlan(r.world, r.ai, tick, r.horizon);
     r.aiPlan = p;
     r.aiIssued = 0;
     r.aiNeedsPlan = false;

@@ -24,6 +24,48 @@ export const GOAL_ROW = 0;
 /** Rows you are always safe on: the start kerb, the median, the goal bank. */
 export const SAFE_ROWS = new Set([0, 6, ROWS - 1]);
 
+/**
+ * How much of each end of a car is drawn but not lethal, in cells.
+ *
+ * A car's logical length is a whole number of cells, and it is drawn a little
+ * shorter than that because a vehicle that exactly fills its cell leaves no
+ * visible gap between bumpers. This makes the lethal span match the drawn one
+ * instead of the logical one, so a frog that is level with the overhang of a
+ * bumper and nothing else lives. It is the one piece of leniency in the game,
+ * it is the same for every difficulty, and it is deliberately small enough
+ * that nobody can plan around it -- the point is that a graze no longer reads
+ * as a bug.
+ *
+ * Every consumer goes through `blocked`, the solver included, so this cannot
+ * put the two of them on different roads.
+ */
+export const FORGIVE = 0.09;
+
+/**
+ * How much traffic each difficulty puts on the road.
+ *
+ * This is separate from how far ahead the opponent is allowed to look; both
+ * knobs are turned together by `DIFFICULTIES` in race.mjs. `cars` is how many
+ * vehicles a lane starts out wanting, `lens` is the inclusive range of their
+ * lengths in cells, `speed` is the range a lane's pace is drawn from in cells
+ * per second, and `margin` is the extra standing room added on top of the
+ * arithmetic floor for a gap (see `minGap` below).
+ *
+ * Speed is the knob that matters most, and not for the reason it looks like.
+ * Every road ends up with roughly the same share of itself under a car,
+ * because the gap allocator below always spends the full width of the board
+ * however many cars it is given. What changes is how long a frog standing in
+ * a gap has before that gap closes: 0.7 seconds on easy against 0.4 on hard.
+ * Difficulty here is reaction time, not congestion.
+ */
+export const ROADS = {
+  easy: { key: "easy", cars: 2, lens: [1, 1], speed: [1.0, 2.5], margin: 1.0 },
+  medium: { key: "medium", cars: 3, lens: [1, 2], speed: [1.3, 3.5], margin: 0.8 },
+  hard: { key: "hard", cars: 3, lens: [1, 2], speed: [1.6, 4.6], margin: 0.55 },
+};
+
+export const DEFAULT_ROAD = ROADS.medium;
+
 // mulberry32. Small, fast, and identical in every browser, which is the only
 // property that matters here: the player and the solver must see one world.
 function rng(seed) {
@@ -41,7 +83,7 @@ function rng(seed) {
  * Build a world from a seed. Lanes are ordered top to bottom, so index 0 is
  * the goal bank and index ROWS-1 is where you start.
  */
-export function makeWorld(seed = 1) {
+export function makeWorld(seed = 1, road = DEFAULT_ROAD) {
   const rand = rng(seed);
   const lanes = [];
 
@@ -53,8 +95,8 @@ export function makeWorld(seed = 1) {
 
     const dir = row % 2 === 0 ? 1 : -1;
     // Cells per second. The slow end stays crossable on foot, the fast end is
-    // meant to be frightening.
-    const speed = 1.6 + rand() * 3.4;
+    // meant to be frightening. How far apart those ends are is the difficulty.
+    const speed = road.speed[0] + rand() * (road.speed[1] - road.speed[0]);
 
     // A lane is only passable if some gap is wide enough to stand in, and
     // "wide enough" is not one cell. The frog fills a whole cell and is stuck
@@ -64,12 +106,13 @@ export function makeWorld(seed = 1) {
     // perfect trick. Gaps are allocated first and the cars get what is left,
     // which is the opposite of how I wrote this the first time and the reason
     // two thirds of seeds came out impossible.
-    const minGap = 1 + (speed * MOVE_TICKS) / TICK_HZ + 0.5;
+    const minGap = 1 + (speed * MOVE_TICKS) / TICK_HZ + road.margin;
 
-    let count = 3;
+    let count = road.cars;
     let lens = [];
     for (;;) {
-      lens = Array.from({ length: count }, () => 1 + Math.floor(rand() * 2));
+      lens = Array.from({ length: count }, () =>
+        road.lens[0] + Math.floor(rand() * (road.lens[1] - road.lens[0] + 1)));
       const used = lens.reduce((a, b) => a + b, 0);
       if (used + count * minGap <= COLS) break;
       count -= 1;
@@ -98,7 +141,7 @@ export function makeWorld(seed = 1) {
     lanes.push({ row, kind: "road", dir, speed, cars, minGap });
   }
 
-  return { seed, cols: COLS, rows: ROWS, lanes };
+  return { seed, road, cols: COLS, rows: ROWS, lanes };
 }
 
 /** Left edge of a car, in cell space, at a given tick. Always in [0, COLS). */
@@ -110,15 +153,17 @@ function carStart(lane, car, tick) {
 /**
  * Is a cell occupied by traffic at this tick?
  *
- * A car is a half-open interval [start, start+len) that wraps at the board
- * edge, so the wrapped case has to be tested as two intervals.
+ * A car's lethal span is the half-open interval [start+FORGIVE, start+len-
+ * FORGIVE), which wraps at the board edge, so the wrapped case has to be
+ * tested as two intervals. The frog fills the whole cell [col, col+1), so any
+ * overlap at all is a hit.
  */
 export function blocked(world, row, col, tick) {
   const lane = world.lanes[row];
   if (!lane || lane.kind !== "road") return false;
   for (const car of lane.cars) {
-    const s = carStart(lane, car, tick);
-    const e = s + car.len;
+    const s = carStart(lane, car, tick) + FORGIVE;
+    const e = s + car.len - 2 * FORGIVE;
     if (col + 1 > s && col < e) return true;
     if (e > COLS && col < e - COLS) return true;
   }
@@ -250,10 +295,13 @@ export function step(state, input) {
  * is for the tick about to happen, not the one just finished. Getting that
  * backwards replays every input one tick late, which is survivable often enough
  * that it looks like it works until a run ends differently.
+ *
+ * The road matters as much as the seed: the same seed on two difficulties is
+ * two different roads, so a replay handed the wrong one diverges immediately.
  */
-export function replay(seed, inputs, maxTicks = TICK_HZ * 180) {
+export function replay(seed, inputs, maxTicks = TICK_HZ * 180, road = DEFAULT_ROAD) {
   const byTick = new Map(inputs.map(([t, m]) => [t, m]));
-  let s = initialState(makeWorld(seed));
+  let s = initialState(makeWorld(seed, road));
   while (s.tick < maxTicks && !s.won) s = step(s, byTick.get(s.tick + 1) ?? null);
   return s;
 }

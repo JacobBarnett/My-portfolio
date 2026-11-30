@@ -109,31 +109,28 @@
   font-weight: 500;
 }
 
-/* ── difficulty ── */
-.fg-diffs { display: flex; flex-direction: column; gap: 0.3rem; }
+/* ── difficulty ──
+   Three one-word choices, so they read as a segmented control rather than a
+   stacked list. min-width:0 on both sides because a flex item will not shrink
+   below its content by default and the three of them would push the panel
+   wider than its column. */
+.fg-diffs { display: flex; gap: 0.25rem; min-width: 0; }
 .fg-diff {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.1rem;
-  padding: 0.45rem 0.6rem;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.42rem 0.3rem;
   border: 1px solid var(--line-soft);
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.02);
   color: var(--text);
   font: inherit;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
-  transition: border-color 0.18s, background 0.18s;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
 }
 .fg-diff:hover { border-color: rgba(200, 169, 110, 0.4); }
 .fg-diff.is-on { border-color: var(--gold); background: rgba(200, 169, 110, 0.09); }
-.fg-diff-name { font-size: 0.86rem; }
-.fg-diff-h {
-  font-size: 0.66rem;
-  color: var(--dim);
-  font-variant-numeric: tabular-nums;
-}
+.fg-diff-name { font-size: 0.82rem; }
 .fg-blurb { margin: 0.55rem 0 0; font-size: 0.74rem; line-height: 1.5; color: var(--dim); }
 
 /* ── bars ── */
@@ -155,8 +152,21 @@
   font-size: 0.74rem;
   border-bottom: 1px solid rgba(136, 146, 176, 0.08);
 }
-.fg-row-k { color: var(--dim); }
-.fg-row-v { font-variant-numeric: tabular-nums; }
+.fg-row-k { color: var(--dim); flex: 0 0 auto; }
+.fg-row-v { font-variant-numeric: tabular-nums; text-align: right; }
+/* The traffic line is a phrase, not a figure, so it wraps and carries no rule
+   under it. */
+.fg-row-tight {
+  border-bottom: none;
+  align-items: baseline;
+  margin-top: 0.3rem;
+}
+.fg-row-tight .fg-row-v {
+  font-variant-numeric: normal;
+  font-size: 0.72rem;
+  color: var(--text);
+  line-height: 1.4;
+}
 
 /* ── toggles ── */
 .fg-toggle {
@@ -303,19 +313,9 @@
     border-top: 1px solid var(--line-soft);
   }
   .fg-sect { flex: 1 1 142px; min-width: 0; }
-  /* The three choices become one segmented control. Without min-width:0 a
-     flex item will not shrink below its content, and three buttons wide
-     enough for "0.75s lookahead" simply slide out under the next column. */
-  .fg-diffs { flex-direction: row; gap: 0.25rem; min-width: 0; }
-  .fg-diff {
-    flex: 1 1 0;
-    min-width: 0;
-    align-items: center;
-    padding: 0.3rem 0.2rem;
-  }
+  .fg-diff { padding: 0.3rem 0.2rem; }
   .fg-diff-name { font-size: 0.76rem; }
-  .fg-diff-h { display: none; }
-  .fg-note, .fg-howto, .fg-blurb { display: none; }
+  .fg-note, .fg-howto, .fg-blurb, .fg-row-tight { display: none; }
   .fg-toggle-hint { display: none; }
 }
 

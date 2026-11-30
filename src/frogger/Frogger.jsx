@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import {
-  COLS, ROWS, TICK_HZ, TICK_MS, SAFE_ROWS, GOAL_ROW, START,
+  COLS, ROWS, TICK_HZ, TICK_MS, GOAL_ROW, START,
   carsAt,
 } from "./sim.mjs";
 import { dangerMap } from "./solver.mjs";
 import { DIFFICULTIES, DEFAULT_DIFFICULTY, COUNTDOWN_TICKS, createRace, stepRace, progress } from "./race.mjs";
 import { CELL, TILT, cellToWorld, laneZ, boardExtent, fitOrtho } from "./layout.mjs";
+import {
+  buildStreet, buildVehicle, buildFrog, vehicleKindFor, paintFor,
+  installEnvironment, surfaceY, resetScenery, FROG_SKINS,
+} from "./scenery";
 import "./Frogger.css";
 
 const GOLD = 0xc8a96e;
 const MINT = 0x68d391;
-const ROAD = 0x0b1726;
-const KERB = 0x23405f;
-const BANK = 0x34402f;
 
 /** Keys to moves. Arrows and WASD, because people reach for both. */
 const KEYMAP = {
@@ -70,7 +71,11 @@ export default function Frogger() {
       setWebglFailed(true);
       return undefined;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Capped at 1.5 rather than 2. The board is fill-bound -- a dusk scene
+    // with clearcoat paint, glass and a dozen additive light pools -- and the
+    // jump from 1.5 to 2 costs nearly half the frame for a difference nobody
+    // reports seeing at this size.
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -86,18 +91,30 @@ export default function Frogger() {
     camera.position.set(0, Math.cos(TILT) * dist, Math.sin(TILT) * dist);
     camera.lookAt(0, 0, 0);
 
-    const sun = new THREE.DirectionalLight(0xfff4e2, 2.1);
-    sun.position.set(-9, 16, 7);
+    // Dusk, with the sun low and to one side. A low sun is what gives a
+    // vehicle a long shadow and a lit flank, and a long shadow across the
+    // tarmac is most of what tells you the cars are objects on a surface
+    // rather than sprites over a picture of one.
+    // Higher and weaker than it was. At 2.1 from thirty degrees up, every
+    // face turned towards the sun blew out to cream and the paint colour went
+    // with it -- a navy car with a sand-coloured door. The shadows are shorter
+    // for it, and the cars keep their colour.
+    const sun = new THREE.DirectionalLight(0xfff0dc, 1.5);
+    sun.position.set(-8, 14, 5);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.bias = -0.0007;
+    sun.shadow.normalBias = 0.022;
     const { width, depth } = boardExtent();
     const sc = sun.shadow.camera;
     sc.left = -width; sc.right = width; sc.top = depth; sc.bottom = -depth;
     sc.near = 1; sc.far = 60;
     scene.add(sun);
-    scene.add(new THREE.AmbientLight(0x3f5878, 1.05));
-    // A cold bounce from below keeps the shadowed sides from going to black.
-    scene.add(new THREE.HemisphereLight(0x8fb4d8, 0x05101d, 0.55));
+    // Kept low on purpose: the environment below carries most of the fill, and
+    // stacking an ambient on top of it flattens the paint back out again.
+    scene.add(new THREE.AmbientLight(0x33465f, 0.62));
+    scene.add(new THREE.HemisphereLight(0x8fb0d2, 0x0d131b, 0.6));
+    scene.environment = installEnvironment(renderer);
 
     const world3 = new THREE.Group();
     scene.add(world3);
@@ -108,109 +125,68 @@ export default function Frogger() {
     const dangerGroup = new THREE.Group();
     world3.add(laneGroup, carGroup, routeGroup, dangerGroup);
 
-    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-    const frog = (color) => {
-      const g = new THREE.Group();
-      const body = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({
-        color, roughness: 0.5, metalness: 0.04, emissive: color, emissiveIntensity: 0.22,
-      }));
-      body.scale.set(0.72, 0.5, 0.72);
-      body.position.y = 0.25;
-      body.castShadow = true;
-      const head = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({
-        color, roughness: 0.45, emissive: color, emissiveIntensity: 0.3,
-      }));
-      head.scale.set(0.4, 0.26, 0.34);
-      head.position.set(0, 0.6, -0.24);
-      head.castShadow = true;
-      g.add(body, head);
-      return g;
-    };
-    const playerMesh = frog(GOLD);
-    const aiMesh = frog(MINT);
-    aiMesh.children.forEach((m) => { m.material.transparent = true; m.material.opacity = 0.93; });
+    const playerMesh = buildFrog(FROG_SKINS.player);
+    const aiMesh = buildFrog(FROG_SKINS.ai);
     world3.add(playerMesh, aiMesh);
-
-    // One colour per lane rather than per car, so a lane reads as a stream of
-    // traffic going one way instead of an assortment of boxes.
-    const carMats = [0x5d7b9a, 0x7e8ea3, 0x49607d, 0x8a7a68, 0x66798f, 0x9aa6b5].map(
-      (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.24 }),
-    );
 
     const state = { cars: [], danger: [], routeLine: null };
 
-    function clear(group) {
-      while (group.children.length) {
-        const c = group.children.pop();
-        c.geometry?.dispose?.();
-        group.remove(c);
+    // Vehicles are clones, so their geometry belongs to a template that later
+    // rebuilds still need. Detaching must not dispose.
+    function detach(group) {
+      while (group.children.length) group.remove(group.children[group.children.length - 1]);
+    }
+
+    // The street never changes: only the traffic on it does. Building it once
+    // means a new seed costs nine vehicles, not a road.
+    laneGroup.add(buildStreet());
+
+    // The far bank keeps its gold lip, so the thing you are racing to is the
+    // thing that looks like a finish line.
+    const lip = new THREE.Mesh(
+      new THREE.BoxGeometry(COLS * CELL, 0.055, 0.07),
+      new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.4, metalness: 0.45 }),
+    );
+    lip.position.set(0, surfaceY(GOAL_ROW) + 0.028, laneZ(GOAL_ROW) - CELL / 2 + 0.035);
+    laneGroup.add(lip);
+
+    const dangerGeo = new THREE.PlaneGeometry(CELL * 0.98, CELL * 0.98);
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+        const cell = new THREE.Mesh(
+          dangerGeo,
+          new THREE.MeshBasicMaterial({ color: 0xff5c5c, transparent: true, opacity: 0, depthWrite: false }),
+        );
+        cell.rotation.x = -Math.PI / 2;
+        const p = cellToWorld(row, col);
+        cell.position.set(p.x, surfaceY(row) + 0.02, p.z);
+        cell.renderOrder = 3;
+        cell.visible = false;
+        dangerGroup.add(cell);
+        state.danger.push({ row, col, mesh: cell });
       }
     }
 
     function rebuild(world) {
-      clear(laneGroup);
-      clear(carGroup);
-      clear(dangerGroup);
+      detach(carGroup);
       state.cars = [];
-      state.danger = [];
-
-      const planeGeo = new THREE.PlaneGeometry(COLS * CELL, CELL);
-      for (let row = 0; row < ROWS; row++) {
-        const safe = SAFE_ROWS.has(row);
-        const color = row === GOAL_ROW ? BANK : safe ? KERB : ROAD;
-        const tile = new THREE.Mesh(
-          planeGeo,
-          new THREE.MeshStandardMaterial({ color, roughness: 0.95, metalness: 0 }),
-        );
-        tile.rotation.x = -Math.PI / 2;
-        tile.position.set(0, 0, laneZ(row));
-        tile.receiveShadow = true;
-        laneGroup.add(tile);
-
-        if (!safe) {
-          // A hairline down the middle of each lane. It is the only thing that
-          // tells you a lane is a lane while nothing is driving down it.
-          const dash = new THREE.Mesh(
-            new THREE.PlaneGeometry(COLS * CELL, 0.025),
-            new THREE.MeshBasicMaterial({ color: 0x2b4a6e, transparent: true, opacity: 0.16 }),
-          );
-          dash.rotation.x = -Math.PI / 2;
-          dash.position.set(0, 0.012, laneZ(row));
-          laneGroup.add(dash);
-        }
-
-        for (let col = 0; col < COLS; col++) {
-          const cell = new THREE.Mesh(
-            new THREE.PlaneGeometry(CELL * 0.98, CELL * 0.98),
-            new THREE.MeshBasicMaterial({ color: 0xff5c5c, transparent: true, opacity: 0, depthWrite: false }),
-          );
-          cell.rotation.x = -Math.PI / 2;
-          const p = cellToWorld(row, col);
-          cell.position.set(p.x, 0.02, p.z);
-          cell.visible = false;
-          dangerGroup.add(cell);
-          state.danger.push({ row, col, mesh: cell });
-        }
-      }
-
-      // The far bank gets a gold lip, so the thing you are racing to is the
-      // thing that looks like a finish line.
-      const lip = new THREE.Mesh(
-        new THREE.BoxGeometry(COLS * CELL, 0.09, 0.09),
-        new THREE.MeshStandardMaterial({ color: GOLD, roughness: 0.45, metalness: 0.3 }),
-      );
-      lip.position.set(0, 0.05, laneZ(GOAL_ROW) - CELL / 2);
-      laneGroup.add(lip);
 
       world.lanes.forEach((lane, row) => {
         if (lane.kind !== "road") return;
         lane.cars.forEach((car, i) => {
-          const mesh = new THREE.Mesh(boxGeo, carMats[row % carMats.length]);
-          mesh.scale.set(car.len * CELL * 0.9, 0.52, CELL * 0.64);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          carGroup.add(mesh);
-          state.cars.push({ row, index: i, len: car.len, mesh });
+          const kind = vehicleKindFor(world.seed, row, i, car.len);
+          const mesh = buildVehicle(kind, paintFor(world.seed, row, i, kind));
+          // The model faces +x. A lane running the other way turns round; it
+          // does not reverse down the street.
+          mesh.rotation.y = lane.dir > 0 ? 0 : Math.PI;
+          // A second copy, shown only while the first is half off the board,
+          // so a car leaving one edge slides in at the other instead of
+          // vanishing and reappearing a frame later.
+          const ghost = buildVehicle(kind, paintFor(world.seed, row, i, kind));
+          ghost.rotation.y = mesh.rotation.y;
+          ghost.visible = false;
+          carGroup.add(mesh, ghost);
+          state.cars.push({ row, index: i, len: car.len, mesh, ghost });
         });
       });
     }
@@ -224,7 +200,7 @@ export default function Frogger() {
       if (!cells || cells.length < 2) return;
       const pts = cells.map((c) => {
         const p = cellToWorld(c.row, c.col);
-        return new THREE.Vector3(p.x, 0.07, p.z);
+        return new THREE.Vector3(p.x, surfaceY(c.row) + 0.045, p.z);
       });
       const geo = new THREE.BufferGeometry().setFromPoints(pts);
       const line = new THREE.Line(
@@ -251,7 +227,7 @@ export default function Frogger() {
       camera.left = -halfW; camera.right = halfW;
       camera.top = halfH; camera.bottom = -halfH;
       camera.updateProjectionMatrix();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
       renderer.setSize(w, h);
     };
     const ro = new ResizeObserver(resize);
@@ -262,10 +238,17 @@ export default function Frogger() {
     // A fixed timestep, because the simulation has to agree with a solver that
     // reasoned about exact ticks. Rendering interpolates on top; the physics
     // never does.
+    // Both frogs start on the same square and spend much of a race on the
+    // same one, so each is nudged to its own side of whatever cell it is in.
+    // A seventh of a cell is enough to tell them apart and far too little to
+    // change which cell either of them is standing in.
+    const LANE_OFFSET = 0.15;
     const smooth = {
       player: { ...cellToWorld(START.row, START.col), lift: 0 },
       ai: { ...cellToWorld(START.row, START.col), lift: 0 },
     };
+    smooth.player.x -= LANE_OFFSET;
+    smooth.ai.x += LANE_OFFSET;
     let raf = 0;
     let last = performance.now();
     let acc = 0;
@@ -297,28 +280,56 @@ export default function Frogger() {
       if (race) {
         const { showRoute: wantRoute, showDanger: wantDanger } = optionsRef.current;
 
+        const span = COLS * CELL;
+        const edge = span / 2;
         for (const c of state.cars) {
           const live = carsAt(race.world, c.row, race.tick)[c.index];
           if (!live) continue;
-          // Cars wrap at the edge. Drawing one at its wrapped position only
-          // would pop; a second copy a board-width away slides it off instead.
-          const x = (live.x - (COLS - 1) / 2) * CELL + ((c.len - 1) * CELL) / 2;
-          c.mesh.position.set(x > COLS / 2 ? x - COLS * CELL : x, 0.28, laneZ(c.row));
+          // `live.x` is the car's leading cell edge in cell space, so its
+          // centre is half a length further on, and a cell's centre is half a
+          // cell past its index.
+          const raw = (live.x + c.len / 2 - 0.5 - (COLS - 1) / 2) * CELL;
+          const x = ((((raw + edge) % span) + span) % span) - edge;
+          const z = laneZ(c.row);
+          c.mesh.position.set(x, 0, z);
+
+          const half = (c.len * CELL) / 2;
+          if (x + half > edge) {
+            c.ghost.position.set(x - span, 0, z);
+            c.ghost.visible = true;
+          } else if (x - half < -edge) {
+            c.ghost.position.set(x + span, 0, z);
+            c.ghost.visible = true;
+          } else {
+            c.ghost.visible = false;
+          }
         }
 
         const place = (mesh, key, frogState) => {
           const target = cellToWorld(frogState.row, frogState.col);
+          target.x += key === "player" ? -LANE_OFFSET : LANE_OFFSET;
+          const ground = surfaceY(frogState.row);
           const s = smooth[key];
           const dx = target.x - s.x;
           const dz = target.z - s.z;
           s.x = ease(s.x, target.x, dt);
           s.z = ease(s.z, target.z, dt);
-          // A hop, not a slide: lift by how far there still is to go.
-          s.lift = Math.min(0.42, Math.hypot(dx, dz) * 0.55);
-          mesh.position.set(s.x, s.lift, s.z);
+          s.ground = ease(s.ground ?? ground, ground, dt);
+          // A hop, not a slide: how far there still is to go is how far
+          // through the leap the frog is, which drives both the arc and the
+          // legs. A frog that slides with its legs folded is a bean on ice.
+          const togo = Math.hypot(dx, dz);
+          const k = Math.min(1, togo / 0.72);
+          s.lift = k * 0.3;
+          mesh.position.set(s.x, s.ground + s.lift, s.z);
           mesh.visible = frogState.alive;
-          const facing = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? Math.PI / 2 : -Math.PI / 2) : dz > 0 ? Math.PI : 0;
-          if (Math.hypot(dx, dz) > 0.02) mesh.rotation.y = facing;
+          mesh.userData.setHop?.(k);
+          // The model faces -z, which is the way to the far bank. Rotating by
+          // -90 degrees turns that to +x; +90 turns it to -x.
+          const facing = Math.abs(dx) > Math.abs(dz)
+            ? (dx > 0 ? -Math.PI / 2 : Math.PI / 2)
+            : dz > 0 ? Math.PI : 0;
+          if (togo > 0.02) mesh.rotation.y = facing;
         };
         place(playerMesh, "player", race.player);
         place(aiMesh, "ai", race.ai);
@@ -380,6 +391,11 @@ export default function Frogger() {
         if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
         else o.material?.dispose?.();
       });
+      // The scene walk above reaches shared geometry and materials that the
+      // scenery module is still holding references to, so the caches have to
+      // go with it or the next mount draws with dead buffers.
+      resetScenery();
+      scene.environment?.dispose?.();
       renderer.dispose();
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
     };
@@ -440,7 +456,7 @@ export default function Frogger() {
       <div className="fg-main">
         <aside className="fg-panel fg-panel-left">
           <section className="fg-sect">
-            <h2 className="fg-sect-title">The opponent</h2>
+            <h2 className="fg-sect-title">Difficulty</h2>
             <div className="fg-diffs">
               {Object.values(DIFFICULTIES).map((d) => (
                 <button
@@ -449,11 +465,14 @@ export default function Frogger() {
                   onClick={() => setDifficulty(d.key)}
                 >
                   <span className="fg-diff-name">{d.label}</span>
-                  <span className="fg-diff-h">{d.seconds.toFixed(2).replace(/0+$/, "").replace(/\.$/, "")}s lookahead</span>
                 </button>
               ))}
             </div>
             <p className="fg-blurb">{diff.blurb}</p>
+            <div className="fg-row fg-row-tight">
+              <span className="fg-row-k">Traffic</span>
+              <span className="fg-row-v">{diff.traffic}</span>
+            </div>
           </section>
 
           <section className="fg-sect">
@@ -466,7 +485,7 @@ export default function Frogger() {
             <h2 className="fg-sect-title">What it is doing</h2>
             <Row k="States searched" v={hud.expanded.toLocaleString("en-US")} />
             <Row k="Plans made" v={hud.replans} />
-            <Row k="Horizon" v={`${diff.horizon} ticks`} />
+            <Row k="Lookahead" v={`${secs(diff.horizon)}s`} />
             <Row k="Seed" v={seed} />
           </section>
         </aside>
@@ -521,8 +540,9 @@ export default function Frogger() {
             <p>
               Both frogs cross the same traffic from the same seed. The green one
               searches {COLS}&#215;{ROWS} squares against every future moment of
-              the road and commits to a timetable. Beating it on Perfect means
-              beating an optimal route.
+              the road and commits to a timetable. On Hard it solves the whole
+              crossing before it moves, so beating it there means beating an
+              optimal route.
             </p>
           </section>
         </aside>
