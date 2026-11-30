@@ -151,6 +151,28 @@
 .tcar-flag.frunk { left: 0.4rem; bottom: 2.4rem; }
 .tcar-flag.trunk { right: 0.4rem; bottom: 2.4rem; }
 .tcar-flag.port { right: 0.4rem; top: 0.4rem; }
+/* The real screen has no model picker — the car knows which car it is — so
+   this sits in the corner opposite the lock and in the same quiet key, rather
+   than announcing itself across the top of the car. */
+.tcar-pick {
+  position: absolute; left: 0.5rem; bottom: 0.45rem; z-index: 2;
+  display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-start;
+}
+.tcar-pick-row { display: flex; gap: 0.25rem; }
+.tcar-pick-b {
+  font-size: 11px; color: var(--dim); white-space: nowrap;
+  background: var(--chip); border: 1px solid transparent;
+  padding: 0.3rem 0.55rem; border-radius: 999px;
+}
+.tcar-pick-b:hover { color: var(--text); background: var(--chip-2); }
+.tcar-pick-b.on {
+  color: var(--blue-soft); background: var(--blue-wash); border-color: var(--blue-edge);
+}
+.tcar-pick-note {
+  font-size: 9.5px; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--dim-2); padding-left: 0.35rem;
+}
+
 .tcar-lock {
   position: absolute; right: 0.4rem; bottom: 0.4rem; z-index: 2;
   width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;

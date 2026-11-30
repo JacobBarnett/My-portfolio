@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import "./TeslaUI.css";
 import SpotifyPanel from "./SpotifyPanel";
 import TeslaModel3D from "./TeslaModel3D";
+import { CAR_KEYS, summary } from "./tesla/cars.mjs";
 import * as I from "./tesla/Icons";
 import {
   ControlsPanel, ClimatePanel, EnergyApp, PhoneApp, CalendarApp, CameraApp, ToyboxApp,
@@ -371,6 +372,24 @@ export default function TeslaUI() {
   const [satellite, setSatellite] = useState(false);
   const [odometer] = useState(14328);
 
+  // Which car the screen is showing. Remembered, because picking your own car
+  // again on every visit is not something a car makes you do.
+  const [model, setModel] = useState(() => {
+    try {
+      const saved = localStorage.getItem("tesla_model");
+      return CAR_KEYS.includes(saved) ? saved : "model3";
+    } catch {
+      return "model3";
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("tesla_model", model);
+    } catch {
+      /* a private window has no storage; the picker still works for this visit */
+    }
+  }, [model]);
+
   /* ---- navigation ---- */
   const [navInput, setNavInput] = useState("");
   const [searching, setSearching] = useState(false);
@@ -612,7 +631,7 @@ export default function TeslaUI() {
                   label={route ? `${route.label} · ${sayDistance(left, car.units)} to go` : null}
                 />
               ) : (
-                <div className="tcar-3d"><TeslaModel3D dayMode={dayMode} /></div>
+                <div className="tcar-3d"><TeslaModel3D dayMode={dayMode} model={model} /></div>
               )}
 
               <div className="tcar-speed">
@@ -630,6 +649,27 @@ export default function TeslaUI() {
                     onClick={() => toggle("trunk")}>
                     <small>{car.trunk ? "Close" : "Open"}</small>Trunk
                   </button>
+                </div>
+              )}
+
+              {!driving && (
+                <div className="tcar-pick">
+                  <div className="tcar-pick-row" role="group" aria-label="Vehicle">
+                    {CAR_KEYS.map((k) => (
+                      <button
+                        key={k}
+                        type="button"
+                        className={"tcar-pick-b" + (model === k ? " on" : "")}
+                        aria-pressed={model === k}
+                        onClick={() => setModel(k)}
+                      >
+                        {summary(k).name}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="tcar-pick-note">
+                    {summary(model).paint} &middot; {summary(model).wheel}
+                  </span>
                 </div>
               )}
 

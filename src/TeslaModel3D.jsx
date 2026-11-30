@@ -1,222 +1,166 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
+import { buildCar } from "./tesla/car3d";
 
-export default function TeslaModel3D({ dayMode = false }) {
+// The car is built from its published dimensions rather than downloaded, so
+// there is no loading state to show and no 600 KB to wait for: switching
+// between the three is a rebuild that takes a few milliseconds.
+//
+// Where the camera stands, as a direction. How far along it it stands is worked
+// out from the car and the shape of the panel, because a fixed distance crops
+// the car the moment the panel changes size — which it does, since the card
+// fills the column and the screen swaps cards.
+//
+// The car is built with its nose down −x, so a camera out at +x +z sees it from
+// behind and from its right: the rear three-quarter the real screen parks it
+// at, nose pointing away to the left. Which way round that comes out matters,
+// because the Frunk and Trunk labels on this card are pinned to the left and
+// right edges and have to point at the right ends of the car.
+const VIEW_DIR = new THREE.Vector3(0.58, 0.25, 0.78).normalize();
+
+export default function TeslaModel3D({ dayMode = false, model = "model3" }) {
   const mountRef = useRef(null);
-  const rendererRef = useRef(null);
-  const frameRef = useRef(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
 
   useEffect(() => {
     const mount = mountRef.current;
-    const W = mount.clientWidth;
-    const H = mount.clientHeight;
+    if (!mount) return undefined;
 
-    // Scene
     const scene = new THREE.Scene();
     scene.background = null;
-    // Camera
-    const camera = new THREE.PerspectiveCamera(38, W / H || 1, 0.1, 100);
-    camera.position.set(3.1, 1.55, 4.1);
-    // Where the camera stands, as a direction. How far along it it stands is
-    // worked out from the car and the shape of the box it is being drawn in,
-    // because a fixed distance crops the car the moment the panel changes
-    // size -- which it now does, since the card fills the whole column.
-    const VIEW_DIR = new THREE.Vector3(0.6, 0.33, 0.73).normalize();
-    const target = new THREE.Vector3(0, 0.55, 0);
-    // The eight corners of the car's own box, in world space. Fitting the
-    // bounding SPHERE instead is a line shorter and leaves a car this flat
-    // and this long sitting in the middle of a lot of nothing: the sphere's
-    // radius is set by the diagonal, and most of that diagonal is air.
-    let corners = [];
-    const frame = () => {
-      if (!corners.length) return;
-      const vFov = (camera.fov * Math.PI) / 180;
-      const vt = Math.tan(vFov / 2);
-      const ht = vt * camera.aspect;
-      const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), VIEW_DIR).normalize();
-      const up = new THREE.Vector3().crossVectors(VIEW_DIR, right).normalize();
-      let dist = 0;
-      for (const c of corners) {
-        const v = c.clone().sub(target);
-        // How far along the view axis the corner already is, plus how far
-        // back the camera has to stand for the frustum to be wide (and tall)
-        // enough to hold it at that depth.
-        const along = v.dot(VIEW_DIR);
-        dist = Math.max(dist, along + Math.abs(v.dot(right)) / ht, along + Math.abs(v.dot(up)) / vt);
-      }
-      camera.position.copy(VIEW_DIR).multiplyScalar(dist * 1.05).add(target);
-      camera.lookAt(target);
-      camera.updateProjectionMatrix();
-    };
 
-    // Renderer
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(W, H);
-    renderer.setPixelRatio(window.devicePixelRatio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.4;
+    renderer.toneMappingExposure = dayMode ? 1.15 : 1.0;
     mount.appendChild(renderer.domElement);
-    rendererRef.current = renderer;
 
     // Something for the paint to reflect.
     //
-    // The body is set to metalness 0.3 and up, and a metal with no
-    // environment reflects nothing at all, which is why the car came out as
-    // a flat black cut-out with a white windscreen rather than as a vehicle.
-    // A studio gradient -- bright overhead, dark floor, one soft band at eye
-    // level -- is the cheapest thing that gives a panel something to catch.
-    scene.environment = (() => {
-      const c = document.createElement("canvas");
-      c.width = 256;
-      c.height = 128;
-      const g2 = c.getContext("2d");
+    // Car paint is not a colour, it is a mirror with a colour behind it, and a
+    // metal with no environment reflects nothing at all — which is how the old
+    // model came out as a flat black cut-out with a white windscreen rather
+    // than as a vehicle. A studio surround (bright overhead, one hard band at
+    // eye level, dark floor) is the cheapest thing that gives a panel
+    // something to catch, and the band is what draws the highlight down the
+    // length of the car.
+    const env = (() => {
+      const el = document.createElement("canvas");
+      el.width = 512;
+      el.height = 256;
+      const g2 = el.getContext("2d");
       if (!g2) return null;
-      const g = g2.createLinearGradient(0, 0, 0, 128);
-      g.addColorStop(0, dayMode ? "#ffffff" : "#2a3340");
-      g.addColorStop(0.45, dayMode ? "#dfe5ec" : "#1b2230");
-      g.addColorStop(0.52, dayMode ? "#aab3bf" : "#394657");
-      g.addColorStop(0.62, dayMode ? "#8d96a2" : "#161b24");
-      g.addColorStop(1, dayMode ? "#5f666f" : "#0b0e13");
+      const g = g2.createLinearGradient(0, 0, 0, 256);
+      if (dayMode) {
+        g.addColorStop(0, "#f4f7fb");
+        g.addColorStop(0.22, "#dde4ee");
+        g.addColorStop(0.3, "#ffffff");
+        g.addColorStop(0.38, "#c0c9d6");
+        g.addColorStop(0.52, "#8a939f");
+        g.addColorStop(0.64, "#666d77");
+        g.addColorStop(1, "#3d4248");
+      } else {
+        g.addColorStop(0, "#3a4350");
+        g.addColorStop(0.26, "#242c38");
+        g.addColorStop(0.33, "#6a7889");
+        g.addColorStop(0.4, "#1d2430");
+        g.addColorStop(0.55, "#141922");
+        g.addColorStop(1, "#080a0e");
+      }
       g2.fillStyle = g;
-      g2.fillRect(0, 0, 256, 128);
-      const tex = new THREE.CanvasTexture(c);
+      g2.fillRect(0, 0, 512, 256);
+      const tex = new THREE.CanvasTexture(el);
       tex.mapping = THREE.EquirectangularReflectionMapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       const pm = new THREE.PMREMGenerator(renderer);
       pm.compileEquirectangularShader();
-      const env = pm.fromEquirectangular(tex).texture;
+      const out = pm.fromEquirectangular(tex).texture;
       pm.dispose();
       tex.dispose();
-      return env;
+      return out;
     })();
+    scene.environment = env;
 
-    // Orbit controls (drag to rotate, pinch to zoom)
+    // The studio surround does most of the lighting and the lamps only lift
+    // it. That is not a stylistic preference: car paint is a mirror with a
+    // colour behind it, and a directional lamp on a PERFECTLY FLAT panel gives
+    // every point on it the same specular value at once, so the panel either
+    // is not lit or blows out whole. It is why the Cybertruck's tonneau came
+    // back as a solid white parallelogram at night while every curved panel
+    // around it was fine — and why roughening the steel did not help.
+    scene.add(new THREE.AmbientLight(0xffffff, dayMode ? 0.34 : 0.2));
+    const key = new THREE.DirectionalLight(0xfff6e8, dayMode ? 0.85 : 0.6);
+    key.position.set(4, 7, 5);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xbdd4ff, dayMode ? 0.34 : 0.24);
+    fill.position.set(-6, 3, 2);
+    scene.add(fill);
+    // A rim, or a dark car on a dark panel is a silhouette of nothing.
+    const rim = new THREE.DirectionalLight(0xdce8ff, dayMode ? 0.42 : 0.7);
+    rim.position.set(-3, 2.5, -6);
+    scene.add(rim);
+
+    const built = buildCar(model, { dayMode });
+    scene.add(built.group);
+
+    // Frame from the car's own box rather than a bounding sphere: most of the
+    // sphere around something this long and this flat is air, and fitting it
+    // leaves the car sitting in the middle of a lot of nothing. Width is taken
+    // across the mirrors, since they are what sticks out furthest.
+    const target = new THREE.Vector3(0, built.spec.height * 0.44, 0);
+    const half = new THREE.Vector3(
+      built.spec.length / 2,
+      built.spec.height / 2,
+      built.spec.acrossMirrors / 2,
+    );
+    const corners = [];
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          corners.push(new THREE.Vector3(sx * half.x, half.y + sy * half.y, sz * half.z));
+        }
+      }
+    }
+
+    const frame = () => {
+      const vt = Math.tan((camera.fov * Math.PI) / 360);
+      const ht = vt * camera.aspect;
+      const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), VIEW_DIR).normalize();
+      const up = new THREE.Vector3().crossVectors(VIEW_DIR, right).normalize();
+      let dist = 0;
+      for (const corner of corners) {
+        const v = corner.clone().sub(target);
+        // How far along the view axis the corner already is, plus how far back
+        // the camera has to stand for the frustum to be wide (and tall) enough
+        // to hold it at that depth.
+        const along = v.dot(VIEW_DIR);
+        dist = Math.max(dist, along + Math.abs(v.dot(right)) / ht, along + Math.abs(v.dot(up)) / vt);
+      }
+      camera.position.copy(VIEW_DIR).multiplyScalar(dist * 1.06).add(target);
+      camera.lookAt(target);
+      camera.updateProjectionMatrix();
+    };
+
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 2;
-    controls.maxDistance = 22;
-    controls.maxPolarAngle = Math.PI / 2.05;
-    // The real screen shows the car parked at a fixed three-quarter view and
-    // never spins it, so this does not either. Dragging still works.
+    controls.minDistance = built.spec.length * 0.5;
+    controls.maxDistance = built.spec.length * 4;
+    controls.maxPolarAngle = Math.PI / 2.04;
+    // The real screen shows the car parked at a fixed three-quarter and never
+    // spins it, so this does not either. Dragging still works.
     controls.autoRotate = false;
-    controls.target.set(0, 0.35, 0);
-    controls.update();
+    controls.target.copy(target);
 
-    // Stop auto-rotate on user interaction
-    controls.addEventListener("start", () => {
-      controls.autoRotate = false;
-    });
-
-    // Lights
-    scene.add(new THREE.AmbientLight(0xffffff, 0.95));
-
-    const key = new THREE.DirectionalLight(0xffffff, 1.4);
-    key.position.set(5, 8, 5);
-    key.castShadow = true;
-    key.shadow.mapSize.width = 2048;
-    key.shadow.mapSize.height = 2048;
-    scene.add(key);
-
-    const fill = new THREE.DirectionalLight(0xaaccff, 0.5);
-    fill.position.set(-5, 3, -3);
-    scene.add(fill);
-
-    // A hard rim, or a black car on a black panel is a silhouette of nothing.
-    const rimLight = new THREE.DirectionalLight(0xdce8ff, 1.5);
-    rimLight.position.set(-4, 3.5, -5);
-    scene.add(rimLight);
-
-    // Load GLB
-    const loader = new GLTFLoader();
-    loader.load(
-      "/low_poly_tesla_cybertruck.glb",
-      (gltf) => {
-        const model = gltf.scene;
-
-        // Center and scale the model
-        const box = new THREE.Box3().setFromObject(model);
-        const center = box.getCenter(new THREE.Vector3());
-        const size = box.getSize(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z);
-        const scale = 4.2 / maxDim;
-
-        model.scale.setScalar(scale);
-        model.position.sub(center.multiplyScalar(scale));
-        model.position.y = 0; // sit on ground
-        const half = size.clone().multiplyScalar(scale / 2);
-        const mid = new THREE.Vector3(0, half.y, 0);
-        corners = [];
-        for (const sx of [-1, 1]) {
-          for (const sy of [-1, 1]) {
-            for (const sz of [-1, 1]) {
-              corners.push(new THREE.Vector3(
-                mid.x + sx * half.x, mid.y + sy * half.y, mid.z + sz * half.z,
-              ));
-            }
-          }
-        }
-
-        // Enable shadows on all meshes
-        model.traverse((child) => {
-          if (child.isMesh) {
-            child.castShadow = true;
-            child.receiveShadow = true;
-            // Enhance materials
-            if (child.material) {
-              if (Array.isArray(child.material)) {
-                child.material.forEach((m) => {
-                  m.metalness = Math.max(m.metalness || 0, 0.3);
-                  m.roughness = Math.min(m.roughness || 0.5, 0.6);
-                });
-              } else {
-                child.material.metalness = Math.max(
-                  child.material.metalness || 0,
-                  0.3,
-                );
-                child.material.roughness = Math.min(
-                  child.material.roughness || 0.5,
-                  0.6,
-                );
-              }
-            }
-          }
-        });
-
-        scene.add(model);
-
-        target.set(0, size.y * scale * 0.4, 0);
-        controls.target.copy(target);
-        frame();
-        controls.update();
-
-        setLoading(false);
-      },
-      (progress) => {
-        // loading progress
-      },
-      (err) => {
-        console.error("GLB load error:", err);
-        setError(true);
-        setLoading(false);
-      },
-    );
-
-    // Animate
+    let raf = 0;
     const animate = () => {
-      frameRef.current = requestAnimationFrame(animate);
+      raf = requestAnimationFrame(animate);
       controls.update();
       renderer.render(scene, camera);
     };
     animate();
 
-    // Resize
     // Watch the element, not the window. The card around this changes size
     // when the screen switches cards or a route starts, and the window never
     // hears about either.
@@ -226,6 +170,7 @@ export default function TeslaModel3D({ dayMode = false }) {
       if (!w || !h) return;
       camera.aspect = w / h;
       frame();
+      controls.update();
       renderer.setSize(w, h);
     };
     const ro = new ResizeObserver(onResize);
@@ -233,77 +178,18 @@ export default function TeslaModel3D({ dayMode = false }) {
     onResize();
 
     return () => {
-      cancelAnimationFrame(frameRef.current);
-      controls.dispose();
+      cancelAnimationFrame(raf);
       ro.disconnect();
-      scene.environment?.dispose?.();
+      controls.dispose();
+      built.dispose();
+      env?.dispose();
       renderer.dispose();
-      if (mount.contains(renderer.domElement))
-        mount.removeChild(renderer.domElement);
+      if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
     };
-  }, [dayMode]);
+  }, [dayMode, model]);
 
-  return (
-    <div style={{ width: "100%", height: "100%", position: "relative" }}>
-      <div ref={mountRef} style={{ width: "100%", height: "100%" }} />
-
-      {loading && (
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 10,
-          }}
-        >
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              border: "3px solid #333",
-              borderTopColor: "#cc1111",
-              borderRadius: "50%",
-              animation: "spin 0.8s linear infinite",
-            }}
-          />
-          <div
-            style={{
-              color: "rgba(255,255,255,0.4)",
-              fontSize: "0.7rem",
-              letterSpacing: "0.1em",
-              fontFamily: "Rajdhani, sans-serif",
-            }}
-          >
-            LOADING MODEL
-          </div>
-        </div>
-      )}
-
-      {error && (
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: "rgba(255,255,255,0.4)",
-            fontSize: "0.75rem",
-            fontFamily: "Rajdhani, sans-serif",
-          }}
-        >
-          Could not load model
-        </div>
-      )}
-
-      {/* No "drag to rotate" caption. The real car does not label its own
-          screen, and a gold hint over a Tesla's display was the single most
-          obvious tell that this was a copy rather than the thing itself. */}
-
-      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-    </div>
-  );
+  // No "drag to rotate" caption. The real car does not label its own screen,
+  // and a hint floating over a Tesla's display was the single most obvious
+  // tell that this was a copy rather than the thing itself.
+  return <div ref={mountRef} style={{ width: "100%", height: "100%" }} />;
 }
