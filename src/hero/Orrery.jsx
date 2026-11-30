@@ -59,7 +59,11 @@ export default function Orrery() {
     const canvas = canvasRef.current;
     const stage = stageRef.current;
     if (!canvas || !stage) return undefined;
-    const ctx = canvas.getContext("2d", { alpha: false });
+    // Deliberately NOT { alpha: false }. An opaque context cannot be cleared
+    // to transparent -- clearRect just paints it black -- and this canvas
+    // covers the whole hero, so an opaque one hides the page's own sky, and
+    // with it every meteor and satellite that crosses the first screen.
+    const ctx = canvas.getContext("2d");
     if (!ctx) return undefined;           // jsdom, and anything else without 2d
 
     const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");

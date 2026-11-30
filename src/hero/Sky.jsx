@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import {
   meanMotion, topocentric, thetaMinForMaxElevation,
   project, inShadow, panelNormal, trackDirection, flare, rangeBrightness,
-  PERSEIDS, awayFromRadiant, foreshorten, lightCurve, rng, nextGap,
+  PERSEIDS, awayFromRadiant, foreshorten, lightCurve, tailLength, rng, nextGap,
 } from "./sky-objects";
 import "./Sky.css";
 
@@ -20,8 +20,14 @@ const rad = (d) => (d * Math.PI) / 180;
 // Deliberately thinner than the hero's field, which is one star per 2400 px².
 const DENSITY = 3200;
 
-// How much of the sky survives at the bottom of the page.
+// How much of the sky survives at the bottom of the page. The star field is
+// faded hard, because four hundred static points behind a paragraph do
+// compete with it. The transient layer is barely faded at all: a meteor is
+// gone in a second and a satellite is one small object, so neither competes
+// the way the field does, and fading them as hard left them invisible behind
+// the translucent section panels.
 const FLOOR = 0.52;
+const LIVE_FLOOR = 0.86;
 
 // The observer's situation. A satellite is only lit near twilight -- deep
 // night puts the Earth's shadow above the observer and low orbit goes dark --
@@ -36,7 +42,7 @@ const FOV = rad(70);
 // Mean seconds between arrivals. Compressed against the real sky, where even
 // the Perseids at peak manage only one or two a minute; a page nobody stares
 // at for an hour needs a denser sky than the real one to read as a sky at all.
-const SHOWER_GAP = 11;
+const SHOWER_GAP = 8;
 const SPORADIC_GAP = 4.5;
 
 // The spacecraft that fly over. These are rendered from the mining
@@ -115,9 +121,8 @@ export default function Sky() {
       queued = false;
       const max = Math.max(1, document.body.scrollHeight - window.innerHeight);
       const k = Math.min(1, window.scrollY / (max * 0.6));
-      const o = (1 - (1 - FLOOR) * k).toFixed(3);
-      starCanvas.style.opacity = o;
-      liveCanvas.style.opacity = o;
+      starCanvas.style.opacity = (1 - (1 - FLOOR) * k).toFixed(3);
+      liveCanvas.style.opacity = (1 - (1 - LIVE_FLOOR) * k).toFixed(3);
     }
     function onScroll() {
       if (queued) return;
@@ -151,11 +156,25 @@ export default function Sky() {
 
     /* -------- meteors -------- */
 
+    // Some placements are no good: too near the radiant to draw anything but
+    // a stub, or so near an edge that the streak is a flash in the corner.
+    // Those used to burn the slot and leave the sky quiet for a gap nobody
+    // saw, so a few placements are tried before the slot is given up.
     function spawnMeteor(shower) {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        if (placeMeteor(shower)) return;
+      }
+    }
+
+    function placeMeteor(shower) {
       // Shower members all radiate from one point, so their direction is set
       // by where they appear; sporadics come from wherever they like.
-      const x = rnd();
-      const y = rnd() * 0.72;
+      // Biased away from the left edge. The hero deliberately darkens that
+      // side so the headline stays readable over the orrery, which means a
+      // meteor drawn there is veiled to nothing. Put them where there is
+      // open sky to be seen against.
+      const x = 0.3 + rnd() * 0.72;
+      const y = 0.04 + rnd() * 0.66;
       let dx;
       let dy;
       let reach;
@@ -164,7 +183,7 @@ export default function Sky() {
         // A meteor near the radiant is coming almost straight at you, so it
         // draws a short path. One far from it shows its full length.
         reach = foreshorten(PERSEIDS.radiant, x, y);
-        if (reach < 0.08) return;                 // too head-on to be worth drawing
+        if (reach < 0.4) return false;            // too head-on to draw anything but a stub
       } else {
         const a = rnd() * TAU;
         dx = Math.cos(a);
@@ -175,42 +194,65 @@ export default function Sky() {
         reach = 0.45 + rnd() * 0.4;
       }
       const mag = shower ? 0.55 + rnd() * 0.45 : 0.2 + rnd() * 0.33;
+      // A brighter meteor is a bigger grain: it survives deeper into the
+      // atmosphere, so it draws a longer path and lasts longer doing it.
+      // Visible meteors run from about a fifth of a second to a couple of
+      // seconds, and the long ones are the bright ones.
       // Composition decides colour in the real thing: magnesium burns
       // blue-white, sodium and iron warm. The bright ones skew warm.
       const warm = rnd() < (shower ? 0.4 : 0.25);
+      const len = reach * (shower ? 380 + rnd() * 440 : 180 + rnd() * 150)
+        * (1 + mag * 0.35) * (w / 1440 * 0.6 + 0.4);
+      // A long streak spawned near an edge and heading out of frame is just a
+      // flash in the corner, so the middle of the path has to be in view.
+      const midX = x * w + dx * len * 0.5;
+      const midY = y * h + dy * len * 0.5;
+      if (midX < -40 || midX > w + 40 || midY < -40 || midY > h + 40) return false;
+
       meteors.push({
         x: x * w,
         y: y * h,
         dx,
         dy,
-        len: reach * (shower ? 150 + rnd() * 190 : 60 + rnd() * 90) * (w / 1440 * 0.6 + 0.4),
-        dur: shower ? 0.5 + rnd() * 0.45 : 0.34 + rnd() * 0.3,
+        len,
+        dur: shower ? 0.7 + rnd() * 0.3 + mag * 0.5 : 0.44 + rnd() * 0.34,
         t0: clock,
         mag,
-        peak: 0.6 + rnd() * 0.14,
-        width: shower ? 1.5 + rnd() * 1.3 : 0.9 + rnd() * 0.7,
+        peak: 0.72 + rnd() * 0.12,
+        width: shower ? 2.6 + rnd() * 2.1 : 1.3 + rnd() * 1.0,
         col: warm ? "255,218,166" : "216,232,255",
-        // only the brightest leave a lingering ionisation train or break up
-        train: mag > 0.78 ? 0.55 + rnd() * 0.5 : 0,
+        // only the brighter ones leave a lingering ionisation train, and only
+        // the brightest break up at the end
+        train: mag > 0.6 ? 0.8 + rnd() * 1.1 : 0,
         burst: mag > 0.88,
       });
+      return true;
     }
 
     function drawMeteor(m) {
       const age = clock - m.t0;
       const u = age / m.dur;
-      const headX = m.x + m.dx * m.len * Math.min(1, u);
-      const headY = m.y + m.dy * m.len * Math.min(1, u);
+      const prog = Math.min(1, u);
+      const headX = m.x + m.dx * m.len * prog;
+      const headY = m.y + m.dy * m.len * prog;
 
-      // The train outlives the meteor: a faint line along the path it took.
+      // The train outlives the meteor: the ionised column it left behind,
+      // fading along the whole path it took rather than just near the end.
       if (m.train && age > m.dur) {
         const fade = 1 - (age - m.dur) / m.train;
         if (fade > 0) {
-          live.strokeStyle = `rgba(${m.col},${(fade * 0.17 * m.mag).toFixed(3)})`;
-          live.lineWidth = m.width * 0.6;
+          const back = tailLength(1, m.len);
+          const bx = headX - m.dx * back;
+          const by = headY - m.dy * back;
+          const g = live.createLinearGradient(bx, by, headX, headY);
+          g.addColorStop(0, `rgba(${m.col},0)`);
+          g.addColorStop(0.5, `rgba(${m.col},${(fade * 0.13 * m.mag).toFixed(3)})`);
+          g.addColorStop(1, `rgba(${m.col},${(fade * 0.2 * m.mag).toFixed(3)})`);
+          live.strokeStyle = g;
+          live.lineWidth = m.width * 0.5;
           live.lineCap = "round";
           live.beginPath();
-          live.moveTo(m.x + m.dx * m.len * 0.25, m.y + m.dy * m.len * 0.25);
+          live.moveTo(bx, by);
           live.lineTo(headX, headY);
           live.stroke();
         }
@@ -221,22 +263,54 @@ export default function Sky() {
       const b = lightCurve(u, m.peak) * m.mag;
       if (b <= 0.001) return;
 
-      const tail = m.len * 0.3 * (0.35 + b);
+      const tail = tailLength(u, m.len);
+      if (tail < 0.5) return;
       const tx = headX - m.dx * tail;
       const ty = headY - m.dy * tail;
+
+      // The streak is a tapered trapezoid, not a line and not a triangle.
+      // A constant-width stroke reads as a dash; a triangle converging to a
+      // point is worse, because the far half of it ends up thinner than a
+      // pixel and antialiases away to nothing. So the tail narrows but keeps
+      // a width you can see, and it is brightness, not geometry, that fades.
+      const hw = m.width * (0.8 + 1.05 * b);
+      const tw = Math.max(0.9, hw * 0.3);
+      const nx = -m.dy * hw;
+      const ny = m.dx * hw;
+      const tnx = -m.dy * tw;
+      const tny = m.dx * tw;
       const grad = live.createLinearGradient(tx, ty, headX, headY);
       grad.addColorStop(0, `rgba(${m.col},0)`);
-      grad.addColorStop(0.65, `rgba(${m.col},${(b * 0.4).toFixed(3)})`);
+      grad.addColorStop(0.18, `rgba(${m.col},${(b * 0.1).toFixed(3)})`);
+      grad.addColorStop(0.45, `rgba(${m.col},${(b * 0.28).toFixed(3)})`);
+      grad.addColorStop(0.78, `rgba(${m.col},${(b * 0.6).toFixed(3)})`);
+      grad.addColorStop(0.94, `rgba(${m.col},${(b * 0.88).toFixed(3)})`);
       grad.addColorStop(1, `rgba(${m.col},${b.toFixed(3)})`);
-      live.strokeStyle = grad;
-      live.lineWidth = m.width * (0.55 + 0.65 * b);
+      live.fillStyle = grad;
+      live.beginPath();
+      live.moveTo(headX + nx, headY + ny);
+      live.lineTo(headX - nx, headY - ny);
+      live.lineTo(tx - tnx, ty - tny);
+      live.lineTo(tx + tnx, ty + tny);
+      live.closePath();
+      live.fill();
+
+      // a hotter, whiter core over the near third of the streak
+      const core = tail * 0.34;
+      const cx = headX - m.dx * core;
+      const cy = headY - m.dy * core;
+      const cg = live.createLinearGradient(cx, cy, headX, headY);
+      cg.addColorStop(0, "rgba(255,252,246,0)");
+      cg.addColorStop(1, `rgba(255,252,246,${(b * 0.88).toFixed(3)})`);
+      live.strokeStyle = cg;
+      live.lineWidth = Math.max(1.1, hw * 0.85);
       live.lineCap = "round";
       live.beginPath();
-      live.moveTo(tx, ty);
+      live.moveTo(cx, cy);
       live.lineTo(headX, headY);
       live.stroke();
 
-      const r = m.width * (1.4 + 2.6 * b);
+      const r = m.width * (1.7 + 3.1 * b);
       const glow = live.createRadialGradient(headX, headY, 0, headX, headY, r * 3.4);
       glow.addColorStop(0, `rgba(255,252,244,${(b * 0.9).toFixed(3)})`);
       glow.addColorStop(0.3, `rgba(${m.col},${(b * 0.4).toFixed(3)})`);

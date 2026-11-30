@@ -11,7 +11,7 @@ import {
   RE, orbitalSpeed, meanMotion, horizonArc, passDuration,
   satDirection, trackDirection, topocentric, thetaMinForMaxElevation,
   project, inShadow, panelNormal, flare, rangeBrightness,
-  PERSEIDS, awayFromRadiant, foreshorten, lightCurve, rng, nextGap,
+  PERSEIDS, awayFromRadiant, foreshorten, lightCurve, tailLength, rng, nextGap,
 } from "./sky-objects.mjs";
 
 const rad = (d) => (d * Math.PI) / 180;
@@ -355,6 +355,25 @@ test("the default light curve peaks late, because a meteor brightens as it desce
   const rise = at;
   const fall = 1 - at;
   assert.ok(fall < rise);
+});
+
+test("a meteor's tail never reaches back further than it has flown", () => {
+  const len = 420;
+  let prev = -1;
+  for (let u = 0; u <= 1.0001; u += 0.005) {
+    const tail = tailLength(u, len);
+    const travelled = Math.min(1, u) * len;
+    assert.ok(tail <= travelled + 1e-9, `tail ${tail} beyond ${travelled} at u=${u}`);
+    assert.ok(tail <= len * 0.9 + 1e-9, `tail ${tail} longer than the cap`);
+    assert.ok(tail >= prev - 1e-9, `tail shrank at u=${u}`);
+    prev = tail;
+  }
+  assert.equal(tailLength(0, len), 0);
+  // early on it is limited by the distance flown, later by the cap
+  assert.ok(Math.abs(tailLength(0.2, len) - 0.2 * len) < 1e-9);
+  assert.ok(Math.abs(tailLength(0.95, len) - 0.9 * len) < 1e-9);
+  // and a different cap is respected
+  assert.ok(Math.abs(tailLength(1, len, 0.4) - 0.4 * len) < 1e-9);
 });
 
 /* ─────────────────────────── scheduling ──────────────────────────── */

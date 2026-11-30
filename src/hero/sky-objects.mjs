@@ -188,7 +188,12 @@ export function rangeBrightness(range, h) {
 export const PERSEIDS = {
   name: "Perseids",
   vGeo: 59,                 // km/s
-  radiant: [0.81, 0.13],    // screen fractions, up and to the right
+  // Screen fractions, up and to the left. Shower meteors travel directly
+  // away from their radiant, so this decides where on the page they fly: out
+  // of the top left and down across the open right-hand sky, rather than
+  // down into the left-hand corner where the hero's scrim is darkest and a
+  // meteor is veiled almost to nothing.
+  radiant: [0.14, 0.08],
 };
 
 /**
@@ -226,6 +231,19 @@ export function lightCurve(u, peak = 0.68) {
   return u < peak
     ? (u / peak) ** 1.8
     : ((1 - u) / (1 - peak)) ** 2.6;
+}
+
+/**
+ * How much of the path behind the head is still glowing.
+ *
+ * It can never exceed the distance already flown. A streak longer than that
+ * would reach back past the point where the meteor entered the atmosphere,
+ * which is the mistake that makes an animated meteor look like a passing
+ * aeroplane rather than something arriving.
+ */
+export function tailLength(u, len, maxFraction = 0.9) {
+  const travelled = Math.max(0, Math.min(1, u)) * len;
+  return Math.min(travelled, len * maxFraction);
 }
 
 /* ─────────────────────────── scheduling ────────────────────────── */
