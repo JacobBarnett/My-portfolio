@@ -238,6 +238,35 @@
   background: rgba(10, 25, 47, 0.97);
   text-align: center;
 }
+/* The explainer that opens the page. Same card as the result, but it is read
+   rather than glanced at, so the text is ranged left and given room. */
+.fg-intro {
+  max-width: min(94%, 31rem);
+  text-align: left;
+  max-height: calc(100% - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.fg-intro p {
+  margin: 0.75rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.fg-intro kbd {
+  font-size: 0.72rem;
+  padding: 0.1rem 0.3rem;
+  margin: 0 0.08rem;
+}
+.fg-intro em { color: var(--text); font-style: italic; }
+.fg-intro b { color: var(--text); font-weight: 500; }
+.fg-intro-note {
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(200, 169, 110, 0.16);
+  font-size: 0.8rem;
+}
+.fg-intro .fg-over-btns { margin-top: 1.15rem; }
+
 .fg-over-head {
   font-family: "DM Serif Display", serif;
   font-size: 1.7rem;
@@ -317,6 +346,23 @@
   .fg-diff-name { font-size: 0.76rem; }
   .fg-note, .fg-howto, .fg-blurb, .fg-row-tight { display: none; }
   .fg-toggle-hint { display: none; }
+
+  /* The viewport is only about 42vh tall on a phone, which is not enough for
+     the explainer: the card filled it, the Start button sat below its own
+     fold, and nothing said there was an inner scrollbar to find. Pinned to
+     the screen instead, the overlay has the whole height to work with. */
+  .fg-over {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    padding: 1rem;
+  }
+  .fg-intro {
+    max-width: 100%;
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+  }
+  .fg-intro p { font-size: 0.84rem; line-height: 1.6; }
 }
 
 @media (pointer: coarse) {

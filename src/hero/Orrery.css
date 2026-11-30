@@ -4,7 +4,15 @@
 .orr {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  /* NOT z-index 0. A positioned element with a z-index creates a stacking
+     context, and everything inside it is then trapped below whatever beats
+     that number — so the project panel, at z-index 3, still painted UNDER the
+     hero copy at z-index 1. On a wide screen the copy is a 560 px column on
+     the left and the panel sits bottom-right, so they never met; on a phone
+     the copy is full width and the panel opened straight underneath it.
+     With `auto` the canvas still paints before the copy (it comes first in
+     the document) and the panel, which asks for a layer, gets one. */
+  z-index: auto;
   overflow: hidden;
 }
 
@@ -245,11 +253,32 @@
     max-width: none;
   }
   .orr-panel {
+    /* FIXED, not absolute. The hero is taller than the screen on a phone —
+       44vh of orrery, then the name, the paragraph and two buttons — so a
+       panel pinned to the bottom of the hero opens a couple of hundred pixels
+       below the fold, where you tap a planet and nothing appears to happen.
+       Pinned to the viewport it opens where the thumb already is. `.orr` has
+       overflow:hidden but no transform, so it is not this element's
+       containing block and does not clip it. */
+    position: fixed;
     left: 1rem;
     right: 1rem;
     bottom: 1rem;
+    top: auto;
     width: auto;
+    z-index: 120;
     padding: 1.3rem 1.3rem 1.2rem;
+    /* It sits over the hero copy now, so it has to be opaque, and it has to
+       stay inside a short screen. */
+    background: rgba(8, 18, 34, 0.985);
+    max-height: 100vh;
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .orr-peek {
+    position: fixed;
+    z-index: 119;
   }
   .orr-panel-blurb {
     font-size: 0.82rem;

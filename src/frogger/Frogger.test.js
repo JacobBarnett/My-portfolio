@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Frogger from "./Frogger";
 
@@ -40,9 +41,26 @@ test("the chrome still renders when the board cannot", () => {
   for (const label of ["Easy", "Medium", "Hard"]) {
     expect(screen.getByText(label)).toBeInTheDocument();
   }
-  expect(screen.getByText("Crossing")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Crossing", level: 1 })).toBeInTheDocument();
   expect(screen.getByText(/space.time search/i)).toBeInTheDocument();
   // And the pad is in the document even on a desktop, because CSS decides
   // whether to show it and a touch device must never arrive without it.
   expect(screen.getAllByRole("button", { name: /^(Up|Down|Left|Right)$/ })).toHaveLength(4);
+});
+
+test("the road explains itself before it starts, and the card goes away", async () => {
+  // The explainer is the first thing anyone sees, so it has to say what the
+  // green frog is doing — that is the whole point of the page — and it has to
+  // leave when asked rather than sitting over the board.
+  render(
+    <MemoryRouter>
+      <Frogger />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole("heading", { name: /how this works/i })).toBeInTheDocument();
+  expect(screen.getByText(/searches the road as a block of space/i)).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "Start" }));
+  expect(screen.queryByRole("heading", { name: /how this works/i })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Start" })).not.toBeInTheDocument();
 });

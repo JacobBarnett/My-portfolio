@@ -40,6 +40,11 @@ export default function Frogger() {
   const [showDanger, setShowDanger] = useState(false);
   const [hud, setHud] = useState(() => emptyHud());
   const [webglFailed, setWebglFailed] = useState(false);
+  // The road is explained before it starts, not during the countdown. Held in
+  // a ref as well as state because the frame loop reads it every frame and
+  // must not be torn down and rebuilt to notice.
+  const [intro, setIntro] = useState(true);
+  const heldRef = useRef(true);
 
   // The race itself lives in a ref. Putting sixty state updates a second
   // through React would spend more time reconciling than simulating; the HUD
@@ -58,6 +63,12 @@ export default function Frogger() {
   }, []);
 
   useEffect(() => { reset(seed, difficulty); }, [seed, difficulty, reset]);
+
+  const begin = useCallback(() => {
+    setIntro(false);
+    heldRef.current = false;
+    reset(seed, difficulty);
+  }, [seed, difficulty, reset]);
 
   // ── the scene ──
   useEffect(() => {
@@ -262,7 +273,12 @@ export default function Frogger() {
       last = now;
 
       let race = raceRef.current;
-      if (race) {
+      if (race && heldRef.current) {
+        // Keep drawing — the street and the traffic are worth looking at
+        // behind the card — but do not bank the time, or the countdown is
+        // already spent by the time anyone presses Start.
+        acc = 0;
+      } else if (race) {
         acc += dt * 1000;
         let budget = 8; // never spiral if the tab was backgrounded
         while (acc >= TICK_MS && budget-- > 0) {
@@ -501,8 +517,37 @@ export default function Frogger() {
               This board needs WebGL, and this browser would not give it up.
             </div>
           )}
-          {!hud.racing && !hud.winner && (
+          {!hud.racing && !hud.winner && !intro && (
             <div className="fg-count"><span>{hud.countdownLabel}</span></div>
+          )}
+          {intro && (
+            <div className="fg-over">
+              <div className="fg-over-card fg-intro">
+                <h2 className="fg-over-head">How this works</h2>
+                <p>
+                  Nine lanes of traffic between you and the gold bank on the far
+                  side. Get across without being hit. Arrows, <kbd>W</kbd>
+                  <kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, or swipe the board.
+                </p>
+                <p>
+                  The green frog is crossing the same road, from the same seed,
+                  at the same moment &mdash; and it is not dodging. Before it
+                  moves it searches the road as a block of space <em>and</em>{" "}
+                  time: every square at every future moment, with each one
+                  marked by when a car will be there. It then commits to a
+                  timetable through gaps that have not opened yet.
+                </p>
+                <p className="fg-intro-note">
+                  Difficulty changes how long a gap stays open, not how much
+                  traffic there is. On Hard it solves the whole crossing before
+                  its first hop, so beating it there means beating an optimal
+                  route. Turn on <b>What it sees</b> to watch its own input.
+                </p>
+                <div className="fg-over-btns">
+                  <button className="fg-btn fg-btn-main" onClick={begin}>Start</button>
+                </div>
+              </div>
+            </div>
           )}
           {hud.winner && (
             <div className="fg-over">
