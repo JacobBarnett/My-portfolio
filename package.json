@@ -27,7 +27,8 @@
     "test:tesla": "node --test src/tesla/nav.node-test.mjs src/tesla/cars.node-test.mjs",
     "test:rock": "node --test src/rock/shape.node-test.mjs src/rock/styles.node-test.mjs",
     "test:hero": "node --test src/hero/orbits.node-test.mjs",
-    "test:sky": "node --test src/hero/sky-objects.node-test.mjs"
+    "test:sky": "node --test src/hero/sky-objects.node-test.mjs",
+    "test:atlas": "node --test src/atlas/*.node-test.mjs"
   },
   "eslintConfig": {
     "extends": [
