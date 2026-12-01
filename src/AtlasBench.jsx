@@ -18,6 +18,7 @@ import { sweepThrottle } from "./atlas/bench.mjs";
 import { propByLabel } from "./atlas/shelf.mjs";
 import { adiabaticRise, riseAt, thermalBudget, timeConstant } from "./atlas/thermal.mjs";
 import { SERIES, SweepChart, ThermalChart } from "./atlas/ui/Charts.jsx";
+import LiveRun from "./atlas/ui/LiveRun.jsx";
 import "./AtlasBench.css";
 
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
@@ -150,12 +151,6 @@ export default function AtlasBench() {
         <p className="ab-sub">
           A physics model of Atlas Motion's motors, checked against their own test data.
         </p>
-        <p className="ab-lede">
-          Atlas publishes three constants for each motor and no thrust figures for any of
-          them. This takes the constants, builds a first-order model of the machine they
-          describe, and asks the two questions the catalogue leaves open: what will it
-          pull, and how long can it pull it before the magnets are gone.
-        </p>
         <p className="ab-by">
           Built by <a href="https://www.jacobbarnett.dev">Jacob Barnett</a> ·{" "}
           <a href="https://github.com/JacobBarnett/My-portfolio/tree/main/src/atlas">Source and tests</a> ·{" "}
@@ -163,9 +158,17 @@ export default function AtlasBench() {
         </p>
       </header>
 
+      <LiveRun />
+
       {/* ─────────────── validation ─────────────── */}
       <section className="ab-sec">
         <h2>Does the model mean anything?</h2>
+        <p className="ab-p">
+          Atlas publishes three constants for each motor and no thrust figures for any of them.
+          Everything above is built from those constants alone: the speed is what the solver
+          found, the heat is the thermal model, and the stop is their published magnet limit.
+          So the question worth asking is whether any of it is true.
+        </p>
         <p className="ab-p">
           Atlas has published one real run: a 3115 at 1100&nbsp;Kv on a 10&times;5&times;3, in{" "}
           <a href={PUBLISHED_RUN.source}>Atlas Testing</a>, 15 September 2026. Peaks of{" "}

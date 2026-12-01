@@ -11,6 +11,7 @@ import {
   timeConstant,
   timeToRise,
   timeToRiseCooled,
+  stepTemperature,
 } from "./thermal.mjs";
 
 const near = (got, want, tol, what) =>
@@ -164,4 +165,42 @@ test("bad inputs are refused rather than silently producing a number", () => {
   assert.throws(() => adiabaticRise(100, 0, 10), /mass/);
   assert.throws(() => steadyStateRise(100, 0), /conductance|hA/);
   assert.throws(() => timeConstant(0, 0.4), /mass/);
+});
+
+test("stepping the temperature forward matches the closed form it replaces", () => {
+  // The live run needs to integrate frame by frame, because the throttle can
+  // move mid-run and a closed-form curve assumes a constant heat input. The
+  // two must agree when the input is in fact constant, or the animation is
+  // telling a different story to the chart beside it.
+  const power = 300;
+  const hA = 0.4;
+  const dt = 1 / 120;
+  let rise = 0;
+  for (let t = 0; t < 30; t += dt) rise = stepTemperature(rise, power, MASS_KG, hA, dt);
+  const closed = riseAt(30, power, MASS_KG, hA);
+  assert.ok(Math.abs(rise - closed) / closed < 0.002, `stepped ${rise} vs closed ${closed}`);
+});
+
+test("stepping with no cooling matches the adiabatic bound", () => {
+  const dt = 1 / 60;
+  let rise = 0;
+  for (let t = 0; t < 10; t += dt) rise = stepTemperature(rise, 200, MASS_KG, 0, dt);
+  near(rise, adiabaticRise(200, MASS_KG, 10), 1e-9, "no cooling, no divergence");
+});
+
+test("stepping settles at the steady state and does not pass it", () => {
+  const power = 120;
+  const hA = 0.35;
+  const ss = steadyStateRise(power, hA);
+  let rise = 0;
+  for (let t = 0; t < 4000; t += 0.05) rise = stepTemperature(rise, power, MASS_KG, hA, 0.05);
+  near(rise, ss, 1e-6, "settled");
+  assert.ok(rise <= ss + 1e-9, "never above it");
+});
+
+test("a step with no heat cools back toward ambient", () => {
+  let rise = 100;
+  for (let t = 0; t < 600; t += 0.1) rise = stepTemperature(rise, 0, MASS_KG, 0.4, 0.1);
+  assert.ok(rise < 1, `should have shed almost all of it, left ${rise}`);
+  assert.ok(rise >= 0, "and never gone below ambient");
 });

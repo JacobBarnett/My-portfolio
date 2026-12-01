@@ -136,3 +136,37 @@ test("the summary says what it rests on", () => {
   assert.equal(lines.length, 3);
   assert.ok(/different moments/i.test(lines.join(" ")), "the caveat survives summarising");
 });
+
+test("every motor carries the body dimensions needed to draw it", () => {
+  // The 3D model on the page is generated from these, so a missing or wrong
+  // figure is a motor that looks nothing like the one Atlas sells.
+  for (const m of MOTORS) {
+    assert.ok(m.height_mm > 0, `${m.id} overall height`);
+    assert.ok(m.base_height_mm > 0, `${m.id} base height`);
+    assert.ok(m.shaft_diameter_mm > 0, `${m.id} shaft diameter`);
+    assert.ok(m.base_height_mm < m.height_mm, `${m.id} base is part of the body`);
+    assert.ok(m.stator_diameter_mm < m.diameter_mm, `${m.id} stator fits inside the bell`);
+    assert.ok(m.stator_stack_mm < m.height_mm, `${m.id} stack fits inside the body`);
+    assert.ok(m.mount_spacing_mm < m.diameter_mm, `${m.id} mounting holes land on the base`);
+    assert.ok(m.shaft_diameter_mm < m.stator_diameter_mm, `${m.id} shaft is not the stator`);
+    // Atlas does not publish a shaft length for the 4112, and that absence is
+    // the data, not an oversight to be papered over with a plausible number.
+    assert.ok(
+      m.shaft_length_mm === null || m.shaft_length_mm > 0,
+      `${m.id} shaft length is a figure or an explicit null`,
+    );
+  }
+});
+
+test("the published body dimensions match Atlas's spec pages", () => {
+  const small = motorById("2206.5");
+  assert.deepEqual(
+    [small.height_mm, small.base_height_mm, small.shaft_length_mm, small.shaft_diameter_mm],
+    [18.25, 3.0, 13.25, 5],
+  );
+  assert.equal(motorById("4112").shaft_length_mm, null, "the 4112 publishes no shaft length");
+  // The 4112's table and its drawing disagree about the shaft, and Atlas says
+  // so in a footnote. The table figure is carried, the discrepancy is noted.
+  assert.equal(motorById("4112").shaft_diameter_mm, 4);
+  assert.ok(/3\.95/.test(motorById("4112").shaft_note), "the drawing's figure is recorded too");
+});

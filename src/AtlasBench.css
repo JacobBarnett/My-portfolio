@@ -61,7 +61,7 @@
 .ab-hero {
   max-width: 62rem;
   margin: 0 auto;
-  padding: 5rem 1.5rem 3rem;
+  padding: 3.4rem 1.5rem 1.8rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -551,7 +551,7 @@
 
 @media (max-width: 640px) {
   .ab-hero {
-    padding: 3rem 1rem 2.2rem;
+    padding: 2.2rem 1rem 1.3rem;
   }
   .ab-sec {
     padding: 2.6rem 1rem 0;
@@ -589,8 +589,8 @@
   letter-spacing: -0.01em;
   line-height: 1.4;
   color: var(--ink-2);
-  margin: 1rem 0 1.6rem;
-  max-width: 34ch;
+  margin: 0.9rem 0 1.2rem;
+  max-width: 40ch;
 }
 
 .ab-picks {
@@ -641,4 +641,268 @@
 .ab-rated-bad {
   color: var(--critical);
   border-color: rgba(208, 59, 59, 0.45);
+}
+
+/* ────────────────────────── the live test run ──────────────────────────
+ * The hero. Everything else on the page is a number; this is the motor the
+ * numbers describe, turning at the speed they predict and heating at the
+ * rate they predict, until it stops at the limit Atlas publishes. */
+
+.ab-run {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 2.4rem 1.5rem 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+.ab-run-stage {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 40%, #1d2126 0%, #101214 60%, #0b0c0e 100%);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 24rem;
+  overflow: hidden;
+}
+
+.ab-motor3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.ab-run-badge {
+  position: absolute;
+  left: 0.9rem;
+  bottom: 0.8rem;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.ab-run-dead {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  background: linear-gradient(180deg, rgba(11,12,14,0) 0%, rgba(11,12,14,0.92) 42%);
+  text-align: center;
+  padding: 2.4rem 1rem 0.9rem;
+}
+.ab-run-dead b {
+  font-size: 1.2rem;
+  color: var(--critical);
+  letter-spacing: -0.01em;
+}
+.ab-run-dead span {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+.ab-run-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  justify-content: center;
+}
+
+.ab-run-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.ab-read {
+  background: var(--surface);
+  padding: 0.75rem 0.85rem;
+}
+.ab-read-l {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 0.3rem;
+}
+.ab-read-v {
+  font-size: 1.45rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.ab-read-v span {
+  font-size: 0.72rem;
+  font-weight: 400;
+  color: var(--ink-3);
+  margin-left: 0.3rem;
+  letter-spacing: 0;
+}
+.ab-hot { color: var(--critical) !important; }
+
+.ab-run-temp {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.85rem;
+}
+.ab-run-temp-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+}
+.ab-run-temp-top span {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.ab-run-temp-top b {
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ab-run-bar {
+  position: relative;
+  height: 12px;
+  background: #101214;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ab-run-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3987e5 0%, #d99126 62%, #d03b3b 100%);
+  border-radius: 5px 0 0 5px;
+  transition: width 90ms linear;
+}
+.ab-run-limit {
+  position: absolute;
+  right: 0.45rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+
+.ab-run-clock {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  color: var(--ink-3);
+}
+.ab-run-clock span:first-child { color: var(--ink-2); }
+
+.ab-run-controls {
+  display: grid;
+  gap: 0.8rem;
+}
+.ab-run-throttle {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.7rem;
+}
+.ab-run-throttle span {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.ab-run-throttle input { width: 100%; accent-color: var(--blue); margin: 0; }
+.ab-run-throttle output {
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  min-width: 2.8rem;
+  text-align: right;
+}
+
+.ab-run-buttons {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+.ab-run-go {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #06220a;
+  background: var(--good);
+  border: 0;
+  border-radius: 5px;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+.ab-run-go:hover { filter: brightness(1.12); }
+.ab-run-stop { background: var(--critical); color: #fff; }
+
+.ab-run-speed { display: flex; gap: 2px; }
+.ab-run-speed button {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.6rem;
+  cursor: pointer;
+}
+.ab-run-speed button:first-child { border-radius: 5px 0 0 5px; }
+.ab-run-speed button:last-child { border-radius: 0 5px 5px 0; }
+.ab-run-speed button.on { color: var(--ink); background: #22262a; border-color: var(--ink-3); }
+
+.ab-run-note {
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+  margin: 0;
+}
+
+@media (max-width: 820px) {
+  .ab-run {
+    grid-template-columns: 1fr;
+    padding: 1.6rem 1rem 0;
+    gap: 1.1rem;
+  }
+  .ab-run-stage { min-height: 17rem; }
+}
+
+.ab-hide { opacity: 0; }
+
+@media (max-width: 820px) {
+  /* Control before telemetry on a phone. With the readouts first the Run
+     button landed below the fold, so the motor read as a static picture. */
+  .ab-run-panel { display: flex; flex-direction: column; }
+  .ab-run-controls { order: -1; }
+  .ab-run-note { order: 1; }
+  .ab-run-stage { min-height: 15rem; }
 }

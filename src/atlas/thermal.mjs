@@ -111,6 +111,34 @@ export function timeToRiseCooled(rise_c, power_w, mass_kg, hA, c = SPECIFIC_HEAT
 }
 
 /**
+ * Advance the temperature by one timestep.
+ *
+ *     m c dT/dt = P - hA (T - T_ambient)
+ *
+ * The same physics as `riseAt`, integrated rather than solved. A closed-form
+ * curve assumes the heat input never changes, which is exactly what is untrue
+ * while somebody is moving a throttle: this takes the heat as it is right now
+ * and steps forward, so the motor on screen and the model agree even when the
+ * input is changing under them.
+ *
+ * Forward Euler, which is stable here because a frame is a tiny fraction of
+ * the thermal time constant — a 48 g motor sits around 90 seconds, and a
+ * frame is 1/60th of one. The test suite pins it against the closed form.
+ *
+ * @param {number} rise_c current rise above ambient
+ * @param {number} heat_w heat being generated right now
+ * @param {number} hA conductance, or 0 for no cooling
+ * @param {number} dt_s timestep
+ */
+export function stepTemperature(rise_c, heat_w, mass_kg, hA, dt_s, c = SPECIFIC_HEAT) {
+  needMass(mass_kg);
+  const shed = (hA ?? 0) * rise_c;
+  const next = rise_c + ((heat_w - shed) * dt_s) / (mass_kg * c);
+  // Cooling cannot take a motor below the air around it.
+  return Math.max(0, next);
+}
+
+/**
  * Which published limit a motor runs into first, and how much room is left.
  *
  * Atlas gives 150 °C for the magnets and 180 °C for Class H insulation, so
