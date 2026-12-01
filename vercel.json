@@ -1,13 +1,52 @@
 {
   "rewrites": [
-    { "source": "/", "destination": "/index.html" },
-    { "source": "/mining", "destination": "/index.html" },
-    { "source": "/crossing", "destination": "/index.html" },
-    { "source": "/atlas", "destination": "/index.html" },
-    { "source": "/tesla", "destination": "/index.html" },
-    { "source": "/callback", "destination": "/index.html" },
-    { "source": "/tictactoe", "destination": "/index.html" },
-    { "source": "/connectfour", "destination": "/index.html" },
-    { "source": "/robotaxi", "destination": "/index.html" }
+    {
+      "source": "/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/mining",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/crossing",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/atlas",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/tesla",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/callback",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/tictactoe",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/connectfour",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/robotaxi",
+      "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/asteroids",
+      "destination": "/mining",
+      "permanent": false
+    },
+    {
+      "source": "/asteroids/:path*",
+      "destination": "/mining",
+      "permanent": false
+    }
   ]
 }
