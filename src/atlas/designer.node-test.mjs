@@ -240,3 +240,39 @@ test("the result states the requirement it answered", () => {
   assert.deepEqual(out.requirement, REQUIREMENT, "echoed back so a result is self-describing");
   assert.ok(out.assumes.length > 0, "and the search states its own assumptions");
 });
+
+test("the search names the smallest motor that works, not just the most efficient", () => {
+  // Ranking by grams per watt alone always favours the biggest disc, because
+  // momentum theory says a bigger disc is always cheaper per gram of thrust.
+  // That is true and, on its own, useless advice: it recommends a 180 g motor
+  // on a 15-inch propeller to lift 300 g. The smallest motor that clears every
+  // limit is a different answer to a different question, and an aircraft
+  // designer needs both to make the trade.
+  const out = design(REQUIREMENT);
+  const feasible = out.candidates.filter((c) => c.feasible);
+  assert.ok(feasible.length > 1, "more than one way to do it");
+
+  assert.ok(out.lightest, "a lightest feasible design exists");
+  assert.equal(out.lightest.feasible, true, "and it is actually feasible");
+  assert.equal(
+    out.lightest.mass_g,
+    Math.min(...feasible.map((c) => c.mass_g)),
+    "it is the least massive of the feasible designs",
+  );
+  assert.ok(
+    out.lightest.mass_g <= out.recommended.mass_g,
+    "never heavier than the efficiency pick",
+  );
+});
+
+test("every candidate carries the motor mass it was modelled with", () => {
+  for (const c of design(REQUIREMENT).candidates) {
+    assert.ok(c.mass_g > 0, `${c.motor} carries its published mass`);
+  }
+});
+
+test("nothing is nominated when nothing is feasible", () => {
+  const out = design({ ...REQUIREMENT, thrust_per_motor_g: 9000 });
+  assert.equal(out.recommended, null);
+  assert.equal(out.lightest, null, "no lightest among none");
+});

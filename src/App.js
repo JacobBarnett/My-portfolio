@@ -6,6 +6,7 @@ import TeslaUI from "./TeslaUI";
 import RoboTaxi from "./RoboTaxi";
 import AMDS from "./AMDS";
 import Frogger from "./frogger/Frogger";
+import AtlasBench from "./AtlasBench";
 
 function App() {
   return (
@@ -19,6 +20,7 @@ function App() {
         <Route path="/robotaxi" element={<RoboTaxi />} />
         <Route path="/mining" element={<AMDS />} />
         <Route path="/crossing" element={<Frogger />} />
+        <Route path="/atlas" element={<AtlasBench />} />
       </Routes>
     </BrowserRouter>
   );

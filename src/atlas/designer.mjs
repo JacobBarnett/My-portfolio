@@ -85,6 +85,7 @@ export function evaluate({ motor, prop, requirement }) {
     prop_provenance: prop.provenance,
     prop_source: prop.source,
     cells,
+    mass_g: motor.mass_g,
     assumes: assumptionsFor(prop, hA),
   };
 
@@ -172,13 +173,27 @@ export function design(requirement, { motors = modelled(), props = null } = {}) 
     return b.specific_thrust_g_per_w - a.specific_thrust_g_per_w;
   });
 
+  // Two nominations, because grams per watt on its own gives bad advice.
+  // Momentum theory makes a bigger disc unconditionally cheaper per gram, so
+  // an efficiency ranking recommends the largest motor and propeller that fit
+  // the catalogue every single time — true, and no help to anybody choosing
+  // hardware for an airframe with a size and mass budget. The lightest design
+  // that clears every limit answers the other half of that trade.
+  const feasible = candidates.filter((c) => c.feasible);
+  const lightest = feasible.reduce(
+    (best, c) => (best == null || c.mass_g < best.mass_g ? c : best),
+    null,
+  );
+
   return {
     requirement,
     candidates,
-    recommended: candidates.find((c) => c.feasible) ?? null,
+    recommended: feasible[0] ?? null,
+    lightest,
     assumes: [
       "Only motor variants Atlas publishes constants for are searched; the rest cannot be modelled.",
       "Ranked by grams per electrical watt, which optimises endurance rather than peak thrust.",
+      "Propeller mass and cost are not modelled, so the efficiency pick favours the largest disc.",
       "Static thrust only: no forward flight, no propeller unloading, no ground effect.",
     ],
   };

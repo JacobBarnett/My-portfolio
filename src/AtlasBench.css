@@ -1,0 +1,624 @@
+/* Pathfinder Bench.
+ *
+ * A single committed dark treatment rather than a themed one: this is a
+ * piece of instrumentation, it sits beside a catalogue that is itself dark,
+ * and every colour here is stated outright so nothing depends on inheriting
+ * a surface from the page around it.
+ *
+ * Chart colours are the validated three-slot categorical set from the same
+ * palette the SVG uses, so a swatch in the prose and a line in a chart are
+ * the same hue by construction and not by coincidence. */
+
+.ab {
+  --plane: #0d0d0d;
+  --surface: #141617;
+  --raised: #1a1c1d;
+  --line: #26292b;
+  --hair: #1f2223;
+
+  --ink: #f0efec;
+  --ink-2: #c3c2b7;
+  --ink-3: #898781;
+
+  --blue: #3987e5;
+  --orange: #d95926;
+  --aqua: #199e70;
+  --critical: #d03b3b;
+  --good: #0ca30c;
+
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Native controls (range tracks, the select, scrollbars) follow this.
+     Without it the slider track renders near-white on a black panel. */
+  color-scheme: dark;
+
+  background: var(--plane);
+  color: var(--ink);
+  font-family: var(--sans);
+  min-height: 100vh;
+  margin: 0;
+  padding: 0 0 5rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ab a {
+  color: var(--blue);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(57, 135, 229, 0.35);
+}
+.ab a:hover {
+  border-bottom-color: var(--blue);
+}
+.ab :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ───────────────────────────────── hero ──────────────────────────────── */
+
+.ab-hero {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 5rem 1.5rem 3rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.ab-eyebrow {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin: 0 0 1.4rem;
+}
+
+.ab-hero h1 {
+  font-size: clamp(2.2rem, 6vw, 3.6rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+  margin: 0 0 1.6rem;
+  text-wrap: balance;
+}
+.ab-hero h1 span {
+  display: block;
+  font-size: clamp(1rem, 2.4vw, 1.35rem);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  color: var(--ink-2);
+  margin-top: 1rem;
+  max-width: 34ch;
+}
+
+.ab-lede {
+  font-size: 1.05rem;
+  color: var(--ink-2);
+  max-width: 62ch;
+  margin: 0 0 1.8rem;
+}
+
+.ab-by {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  margin: 0;
+}
+
+/* ──────────────────────────────── sections ───────────────────────────── */
+
+.ab-sec {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 0;
+}
+
+.ab-sec h2 {
+  font-size: clamp(1.4rem, 3.2vw, 1.9rem);
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  margin: 0 0 1rem;
+  text-wrap: balance;
+}
+
+.ab-h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 3rem 0 0.8rem;
+}
+
+.ab-p {
+  color: var(--ink-2);
+  max-width: 68ch;
+  margin: 0 0 1.4rem;
+}
+
+.ab-note {
+  border-left: 2px solid var(--blue);
+  padding-left: 1.1rem;
+  color: var(--ink-2);
+}
+
+/* ───────────────────────────────── stats ─────────────────────────────── */
+
+.ab-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 2rem 0;
+}
+
+.ab-stat {
+  background: var(--surface);
+  padding: 1.5rem 1.3rem;
+}
+.ab-stat-key {
+  background: var(--raised);
+}
+
+.ab-stat-v {
+  font-size: 2.4rem;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1;
+  color: var(--ink);
+}
+.ab-stat-u {
+  font-size: 1.1rem;
+  color: var(--ink-3);
+  margin-left: 0.15rem;
+  letter-spacing: 0;
+}
+
+.ab-stat-l {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin: 0.9rem 0 0.6rem;
+}
+
+.ab-stat-d {
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--ink-2);
+  margin: 0;
+}
+
+/* ─────────────────────────────── assumptions ─────────────────────────── */
+
+.ab-assume {
+  margin: 1.5rem 0 0;
+}
+
+.ab-assume-b {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+}
+.ab-assume-b:hover {
+  color: var(--ink-2);
+  border-color: var(--ink-3);
+}
+
+.ab-assume-l {
+  margin: 0.9rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.86rem;
+  color: var(--ink-3);
+  max-width: 72ch;
+}
+.ab-assume-l li {
+  margin-bottom: 0.5rem;
+}
+
+/* ──────────────────────────────── controls ───────────────────────────── */
+
+.ab-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1.4rem 1.8rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1.5rem;
+  margin: 1.8rem 0;
+}
+
+.ab-controls label {
+  display: grid;
+  gap: 0.5rem;
+}
+.ab-controls span {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.ab-controls output {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ab-controls input[type="range"] {
+  width: 100%;
+  accent-color: var(--blue);
+  margin: 0;
+}
+
+.ab-controls select {
+  background: var(--raised);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.5rem 0.6rem;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+}
+
+/* ──────────────────────────────── verdict ────────────────────────────── */
+
+.ab-verdict {
+  border-radius: 6px;
+  padding: 1rem 1.2rem;
+  margin: 0 0 1.8rem;
+  font-size: 0.97rem;
+  border: 1px solid;
+}
+.ab-ok {
+  background: rgba(12, 163, 12, 0.08);
+  border-color: rgba(12, 163, 12, 0.3);
+  color: var(--ink);
+}
+.ab-bad {
+  background: rgba(208, 59, 59, 0.08);
+  border-color: rgba(208, 59, 59, 0.3);
+  color: var(--ink);
+}
+
+/* ───────────────────────────────── tables ────────────────────────────── */
+
+.ab-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.ab-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 40rem;
+}
+
+.ab-table th,
+.ab-table td {
+  text-align: left;
+  padding: 0.7rem 0.9rem;
+  border-bottom: 1px solid var(--hair);
+  white-space: nowrap;
+}
+
+.ab-table thead th {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 400;
+  border-bottom-color: var(--line);
+}
+
+.ab-table tbody th {
+  font-weight: 600;
+  color: var(--ink);
+}
+.ab-table tbody td {
+  color: var(--ink-2);
+}
+.ab-table tbody tr {
+  cursor: pointer;
+}
+.ab-table tbody tr:hover {
+  background: var(--raised);
+}
+.ab-row-on {
+  background: rgba(57, 135, 229, 0.1) !important;
+  box-shadow: inset 2px 0 0 var(--blue);
+}
+.ab-row-no th,
+.ab-row-no td {
+  color: var(--ink-3);
+}
+.ab-table-sm {
+  min-width: 32rem;
+}
+
+.ab-dim {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.ab-tag {
+  font-family: var(--mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aqua);
+  border: 1px solid rgba(25, 158, 112, 0.4);
+  border-radius: 3px;
+  padding: 0.1rem 0.3rem;
+  margin-left: 0.45rem;
+}
+
+.ab-v {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  padding: 0.15rem 0.45rem;
+  border-radius: 3px;
+}
+.ab-v-ok {
+  color: var(--good);
+  background: rgba(12, 163, 12, 0.12);
+}
+.ab-v-no {
+  color: var(--critical);
+  background: rgba(208, 59, 59, 0.12);
+}
+
+.ab-hint {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  margin: 0.7rem 0 0;
+}
+
+.ab-toggle {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.45rem 0.9rem;
+  cursor: pointer;
+  margin: 1.2rem 0;
+}
+.ab-toggle:hover {
+  border-color: var(--ink-3);
+}
+
+/* ───────────────────────────────── charts ────────────────────────────── */
+
+.ab-figure {
+  margin: 1.8rem 0 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 1.3rem 1.3rem 1rem;
+}
+
+.ab-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: pan-y;
+}
+.ab-svg:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+
+.ab-panel-label {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.ab-tick {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.ab-ref {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.ab-callout {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.ab-axis-title {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.ab-caption {
+  font-size: 0.82rem;
+  color: var(--ink-3);
+  margin: 0.9rem 0 0;
+  min-height: 1.4em;
+}
+.ab-readout {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.ab-readout b {
+  color: var(--ink);
+}
+
+.ab-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.1rem;
+  margin-top: 0.9rem;
+}
+.ab-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--ink-2);
+}
+.ab-legend-item i {
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+/* ─────────────────────────── where it is wrong ───────────────────────── */
+
+.ab-wrong {
+  margin-top: 1rem;
+}
+.ab-wrong-l {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.6rem;
+  display: grid;
+  gap: 1rem;
+  max-width: 72ch;
+}
+.ab-wrong-l li {
+  border-left: 2px solid var(--line);
+  padding-left: 1.1rem;
+  color: var(--ink-3);
+  font-size: 0.92rem;
+}
+.ab-wrong-l b {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+/* ───────────────────────────────── footer ────────────────────────────── */
+
+.ab-foot {
+  max-width: 62rem;
+  margin: 4rem auto 0;
+  padding: 2rem 1.5rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+.ab-foot p {
+  margin: 0 0 0.6rem;
+  max-width: 68ch;
+}
+
+.ab-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ──────────────────────────────── phone ──────────────────────────────── */
+
+@media (max-width: 640px) {
+  .ab-hero {
+    padding: 3rem 1rem 2.2rem;
+  }
+  .ab-sec {
+    padding: 2.6rem 1rem 0;
+  }
+  .ab-foot {
+    padding: 2rem 1rem 0;
+  }
+  .ab-stat {
+    padding: 1.2rem 1.1rem;
+  }
+  .ab-stat-v {
+    font-size: 2rem;
+  }
+  .ab-controls {
+    padding: 1.2rem;
+    gap: 1.2rem;
+  }
+  .ab-figure {
+    padding: 1rem 0.8rem 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ab * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ───────────────────── subtitle and the two nominations ────────────────── */
+
+.ab-sub {
+  font-size: clamp(1rem, 2.4vw, 1.35rem);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  color: var(--ink-2);
+  margin: 1rem 0 1.6rem;
+  max-width: 34ch;
+}
+
+.ab-picks {
+  display: grid;
+  gap: 0.8rem;
+  margin-bottom: 1.8rem;
+}
+.ab-picks .ab-verdict {
+  margin: 0;
+}
+
+.ab-pick-k {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 0.4rem;
+}
+
+.ab-alt {
+  background: rgba(57, 135, 229, 0.07);
+  border-color: rgba(57, 135, 229, 0.28);
+  color: var(--ink);
+}
+
+.ab-pick-note {
+  font-size: 0.84rem;
+  color: var(--ink-3);
+  margin: 0.3rem 0 0;
+  max-width: 68ch;
+}
