@@ -12,13 +12,13 @@
 // it reads as a motor rather than a strobe, and the clock can be run faster
 // than real time so a forty second failure does not take forty seconds.
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motorById, variant } from "../catalog.mjs";
 import { packVoltage } from "../motor.mjs";
 import { solve } from "../bench.mjs";
 import { propByLabel } from "../shelf.mjs";
 import { bindingLimit, stepTemperature } from "../thermal.mjs";
-import Motor3D, { SPIN_DIVISOR } from "./Motor3D.jsx";
+import Motor3D, { SPIN_DIVISOR, partSpecs } from "./Motor3D.jsx";
 
 const AMBIENT_C = 25;
 const HA = 0.25;
@@ -32,6 +32,8 @@ export default function LiveRun() {
   const [speed, setSpeed] = useState(5);
   const [running, setRunning] = useState(false);
   const [state, setState] = useState({ elapsed: 0, rise: 0, failed: false });
+  const [exploded, setExploded] = useState(false);
+  const [picked, setPicked] = useState(null);
 
   const entry = motorById(DEFAULT.motor);
   const spec = variant(DEFAULT.motor, DEFAULT.kv);
@@ -89,6 +91,18 @@ export default function LiveRun() {
     setRunning(false);
   }, []);
 
+  // Taking the motor apart stops the run. A motor in pieces does not turn
+  // and does not heat, and leaving the clock going behind an exploded view
+  // would be the kind of quiet lie this whole page is arguing against.
+  const explode = useCallback((next) => {
+    setExploded(next);
+    if (next) setRunning(false);
+    if (!next) setPicked(null);
+  }, []);
+
+  const specs = useMemo(() => partSpecs(entry), [entry]);
+  const card = picked ? specs.find((p) => p.key === picked) : null;
+
   const tempC = AMBIENT_C + state.rise;
   const frac = Math.max(0, Math.min(1, state.rise / limit.headroom_c));
   const liveRpm = running && !state.failed ? point.rpm : 0;
@@ -96,10 +110,21 @@ export default function LiveRun() {
   return (
     <section className="ab-run" aria-label="Live motor test">
       <div className="ab-run-stage">
-        <Motor3D motor={entry} rpm={liveRpm} heat={frac} />
+        <Motor3D
+          motor={entry}
+          rpm={liveRpm}
+          heat={frac}
+          exploded={exploded}
+          selected={picked}
+          onPick={setPicked}
+          onExplode={explode}
+        />
         <div className={`ab-run-badge ${state.failed ? "ab-hide" : ""}`}>
           Atlas Pathfinder {entry.id} &middot; {DEFAULT.kv} Kv &middot; {prop.label} &middot;{" "}
           {DEFAULT.cells}S
+        </div>
+        <div className="ab-m3d-hint" aria-hidden="true">
+          {exploded ? "Drag to turn · click a part" : "Click the motor to take it apart"}
         </div>
         {state.failed && (
           <div className="ab-run-dead" role="status">
@@ -184,11 +209,60 @@ export default function LiveRun() {
         </div>
 
         <p className="ab-run-note">
+          The motor itself is generated from Atlas's dimension table &mdash; {entry.diameter_mm} mm
+          across, {entry.height_mm} mm tall, a {entry.stator_diameter_mm} mm stator in
+          a {entry.stator_stack_mm} mm stack, {entry.slots} slots against {entry.poles} poles, on
+          the bearings they name. Change the catalogue entry and the geometry changes with it.
+        </p>
+        <p className="ab-run-note">
           Speed and heat are the model's, not an animation: the bell turns at the RPM the solver
           found and the windings follow the thermal ODE. Two things are scaled so this is watchable
           and both are stated &mdash; the bell is slowed {SPIN_DIVISOR}&times;, and the clock runs at{" "}
           {speed}&times; real time.
         </p>
+      </div>
+
+      <div className="ab-run-parts">
+        <div className="ab-m3d-chips" role="group" aria-label="Motor assemblies">
+          {specs.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              className={p.key === picked ? "on" : ""}
+              aria-pressed={p.key === picked}
+              onClick={() => {
+                explode(true);
+                setPicked((was) => (was === p.key ? null : p.key));
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="ab-m3d-close"
+            onClick={() => explode(false)}
+            disabled={!exploded}
+          >
+            Reassemble
+          </button>
+        </div>
+
+        <div className="ab-m3d-card" aria-live="polite">
+          {card ? (
+            <>
+              <h3>{card.label}</h3>
+              <p className="ab-m3d-dims">{card.line}</p>
+              <p className="ab-m3d-body">{card.body}</p>
+              <p className="ab-m3d-src">{card.source}</p>
+            </>
+          ) : (
+            <p className="ab-m3d-body">
+              Nine assemblies, every dimension off Atlas's own spec page. Pick one and the motor
+              comes apart around it.
+            </p>
+          )}
+        </div>
       </div>
     </section>
   );

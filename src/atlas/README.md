@@ -85,11 +85,34 @@ case.
 | `shelf.mjs` | Propellers, each tagged `measured` or `estimated` |
 | `designer.mjs` | Requirements in, ranked motion systems out |
 | `validate.mjs` | The checks against Atlas's published run |
+| `anatomy.mjs` | The nine assemblies: published dimensions, and the derived split |
 | `ui/Charts.jsx` | Hand-authored SVG, no charting library |
+| `ui/Motor3D.jsx` | The motor, built from `anatomy.mjs`, pickable and exploding |
+| `ui/LiveRun.jsx` | Run it until it fails; take it apart |
 
 ```bash
-npm run test:atlas    # 84 tests
+npm run test:atlas    # 101 tests
 ```
+
+## The motor on the page
+
+`Motor3D` generates every piece of geometry from the catalogue entry: bell diameter and
+overall height, base thickness, stator diameter and stack height, slot and pole counts,
+mount spacing, shaft diameter and the bearing designation. Nothing is modelled to taste,
+and nothing is a mesh file — change a number in `catalog.mjs` and the drawing changes.
+
+The part Atlas does not publish is how the 3.53 mm between the published stator diameter
+and the published bell diameter divides up between the bell wall, the back iron, the
+magnet and the air gap. `geometryOf` splits it in proportions typical of an outrunner this
+size, a test asserts the four add back up to the published clearance, and the part card
+for each piece says which of its numbers came from Atlas and which came from here.
+
+Three things the drawing refuses to invent. The bearings are drawn **shielded**, because
+`-2Z` is the shielded suffix: exposed balls would look better and contradict the
+designation two lines above them. The 4112's shaft is drawn at a proportion of its body
+and its card says the exposed length is not published, rather than printing a number from
+nowhere. And the back iron and the phase leads, which Atlas publishes nothing about at
+all, say so outright.
 
 ## Two rules the code keeps
 
