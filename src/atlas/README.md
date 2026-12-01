@@ -88,7 +88,7 @@ case.
 | `ui/Charts.jsx` | Hand-authored SVG, no charting library |
 
 ```bash
-npm run test:atlas    # 81 tests
+npm run test:atlas    # 84 tests
 ```
 
 ## Two rules the code keeps
