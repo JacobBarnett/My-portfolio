@@ -276,3 +276,42 @@ test("nothing is nominated when nothing is feasible", () => {
   assert.equal(out.recommended, null);
   assert.equal(out.lightest, null, "no lightest among none");
 });
+
+test("a cell count outside the motor's rated range is a limit, not a detail", () => {
+  // Atlas rates the 2206.5 at 2S-6S and the 4112 at 4S-8S. Modelling a 2206.5
+  // on 8S is not a conservative approximation of anything: it is 29.6 V into a
+  // motor the manufacturer did not rate for it, and a design tool that returns
+  // a tidy thrust figure for it is lying by omission.
+  const over = evaluate({
+    motor: PATHFINDER,
+    prop: FIVE,
+    requirement: { ...REQUIREMENT, cells: 8, thrust_per_motor_g: 200 },
+  });
+  assert.equal(over.feasible, false, "outside the rated range is never feasible");
+  assert.ok(over.limits.includes("voltage"), "and voltage is named as the reason");
+  assert.deepEqual(over.rated_cells, [2, 6], "the published range travels with the candidate");
+
+  const under = evaluate({
+    motor: variant("4112", 450),
+    prop: propByLabel("12x6"),
+    requirement: { ...REQUIREMENT, cells: 2, thrust_per_motor_g: 200 },
+  });
+  assert.ok(under.limits.includes("voltage"), "below the rated range counts too");
+});
+
+test("a cell count inside the rated range raises no voltage limit", () => {
+  for (const cells of [2, 3, 4, 6]) {
+    const c = evaluate({ motor: PATHFINDER, prop: FIVE, requirement: { ...REQUIREMENT, cells } });
+    assert.ok(!c.limits.includes("voltage"), `${cells}S is inside the 2S-6S rating`);
+  }
+});
+
+test("the search never recommends a motor outside its rated voltage", () => {
+  for (const cells of [2, 8]) {
+    const out = design({ ...REQUIREMENT, cells, thrust_per_motor_g: 250 });
+    if (out.recommended) {
+      const [lo, hi] = out.recommended.rated_cells;
+      assert.ok(cells >= lo && cells <= hi, `${cells}S recommendation is within its rating`);
+    }
+  }
+});

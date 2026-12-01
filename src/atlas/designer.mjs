@@ -85,18 +85,26 @@ export function evaluate({ motor, prop, requirement }) {
     prop_provenance: prop.provenance,
     prop_source: prop.source,
     cells,
+    rated_cells: motor.cells,
     mass_g: motor.mass_g,
     assumes: assumptionsFor(prop, hA),
   };
+
+  // Checked before anything else, and carried into both branches. A motor on
+  // the wrong pack that also cannot reach the thrust has two things wrong with
+  // it, and reporting only the second would send somebody off to find a bigger
+  // propeller for a pairing that was never allowed in the first place.
+  const [minCells, maxCells] = motor.cells;
+  const outsideRating = cells < minCells || cells > maxCells;
 
   const throttle = throttleForThrust({ motor, prop, cells, thrust_n, charge });
   if (throttle == null) {
     return {
       ...base,
       feasible: false,
-      verdict: "unreachable",
+      verdict: outsideRating ? "voltage+thrust" : "unreachable",
       throttle: null,
-      limits: ["thrust"],
+      limits: outsideRating ? ["voltage", "thrust"] : ["thrust"],
       thermal: null,
       thrust_g: null,
       current_a: null,
@@ -110,6 +118,14 @@ export function evaluate({ motor, prop, requirement }) {
   const thermal = thermalBudget({ motor, heat_w, ambient_c, hA });
 
   const limits = [];
+
+  // Atlas rates every motor by cell count, and a pack outside that range is a
+  // limit in its own right rather than a caveat on the numbers. Above the
+  // range nothing was qualified for the speed; below it the motor will not
+  // reach its working point. The physics returns a tidy figure either way,
+  // which is exactly why this is checked separately from whether it converged.
+  if (outsideRating) limits.push("voltage");
+
   if (point.over_current === true) limits.push("current");
   // With no conductance supplied there is no sustainability claim to make,
   // so this only fails a design when a cooling model was actually given.

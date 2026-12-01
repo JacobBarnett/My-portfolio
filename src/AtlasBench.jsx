@@ -326,6 +326,12 @@ export default function AtlasBench() {
                 >
                   <th scope="row">
                     {c.motor} <span className="ab-dim">{c.kv} Kv</span>
+                    <span
+                      className={`ab-rated ${c.limits.includes("voltage") ? "ab-rated-bad" : ""}`}
+                      title={`Atlas rates this motor ${c.rated_cells[0]}S to ${c.rated_cells[1]}S`}
+                    >
+                      {c.rated_cells[0]}&ndash;{c.rated_cells[1]}S
+                    </span>
                   </th>
                   <td>{c.mass_g} g</td>
                   <td>

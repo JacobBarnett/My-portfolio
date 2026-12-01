@@ -624,3 +624,21 @@
   margin: 0.3rem 0 0;
   max-width: 68ch;
 }
+
+/* The motor's rated cell range, shown always and flagged when the chosen
+   pack falls outside it, so the "voltage" verdict explains itself. */
+.ab-rated {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: var(--ink-3);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0.05rem 0.3rem;
+  margin-left: 0.45rem;
+  font-weight: 400;
+}
+.ab-rated-bad {
+  color: var(--critical);
+  border-color: rgba(208, 59, 59, 0.45);
+}
