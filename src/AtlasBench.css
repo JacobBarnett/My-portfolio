@@ -67,7 +67,7 @@
 
 .ab-eyebrow {
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.13em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -179,7 +179,7 @@
 
 .ab-stat-l {
   font-family: var(--mono);
-  font-size: 0.7rem;
+  font-size: 0.73rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -320,7 +320,7 @@
 
 .ab-table thead th {
   font-family: var(--mono);
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--ink-3);
@@ -335,10 +335,12 @@
 .ab-table tbody td {
   color: var(--ink-2);
 }
-.ab-table tbody tr {
+/* Only the candidate table responds to a click; the sweep readout below is
+   a table view, not a control, and should not advertise otherwise. */
+.ab-table-pick tbody tr {
   cursor: pointer;
 }
-.ab-table tbody tr:hover {
+.ab-table-pick tbody tr:hover {
   background: var(--raised);
 }
 .ab-row-on {
@@ -360,7 +362,7 @@
 
 .ab-tag {
   font-family: var(--mono);
-  font-size: 0.6rem;
+  font-size: 0.68rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--aqua);
@@ -603,7 +605,7 @@
 .ab-pick-k {
   display: block;
   font-family: var(--mono);
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--ink-3);

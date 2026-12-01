@@ -84,6 +84,14 @@ export default function AtlasBench() {
   );
 
   const result = useMemo(() => design(requirement), [requirement]);
+
+  // Back to the recommendation whenever the question changes. The list is
+  // re-ranked on every edit, so holding row 4 selected would silently leave
+  // the charts showing a different motor than the one that was picked.
+  useEffect(() => {
+    setPick(0);
+  }, [requirement]);
+
   const chosen = result.candidates[Math.min(pick, result.candidates.length - 1)] ?? null;
 
   const sweep = useMemo(() => {
@@ -293,7 +301,7 @@ export default function AtlasBench() {
         )}
 
         <div className="ab-table-wrap">
-          <table className="ab-table">
+          <table className="ab-table ab-table-pick">
             <caption className="ab-sr">Candidate motor and propeller pairings, ranked</caption>
             <thead>
               <tr>
