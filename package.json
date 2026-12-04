@@ -28,7 +28,8 @@
     "test:rock": "node --test src/rock/shape.node-test.mjs src/rock/styles.node-test.mjs",
     "test:hero": "node --test src/hero/orbits.node-test.mjs",
     "test:sky": "node --test src/hero/sky-objects.node-test.mjs",
-    "test:atlas": "node --test src/atlas/*.node-test.mjs"
+    "test:atlas": "node --test src/atlas/*.node-test.mjs",
+    "resume:build": "bash tools/resume/build.sh"
   },
   "eslintConfig": {
     "extends": [

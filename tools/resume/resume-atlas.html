@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jacob Barnett — Resume</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,300;0,400;0,700;0,900;1,400&display=swap">
+<style>
+  :root {
+    --navy: #1b2b44;
+    --navy-deep: #16243a;
+    --gold: #c8a96e;
+    --ink: #333333;
+    --ink-2: #4a4a4a;
+    --side-ink: #d8dde4;
+  }
+  @page { size: Letter; margin: 0; }
+  /* Just under 11in. An element sized to exactly the page box spills a
+     fractional pixel onto a second, blank sheet. */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: auto; }
+  body {
+    font-family: Lato, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    font-size: 9.1pt;
+    line-height: 1.295;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Absolutely positioned rather than grid. A grid container gives Chrome's
+     print layout a break opportunity it will take even when the content
+     measures comfortably inside the page box, which cost a blank second
+     sheet. A fixed box with the sidebar pinned to it cannot paginate. */
+  .page {
+    position: relative;
+    width: 8.5in;
+    min-height: 10.92in;
+  }
+  aside { position: absolute; left: 0; top: 0; bottom: 0; width: 2.18in; }
+  main { margin-left: 2.18in; }
+
+  /* ───────────── sidebar ───────────── */
+  aside {
+    background: var(--navy-deep);
+    color: var(--side-ink);
+    padding: 0.3in 0.24in 0.3in 0.3in;
+  }
+  aside h2 {
+    font-size: 8pt;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+    margin: 0 0 0.5em;
+    padding-bottom: 0.35em;
+    border-bottom: 1px solid rgba(200, 169, 110, 0.35);
+  }
+  aside section { margin-bottom: 15pt; }
+  aside ul { list-style: none; margin: 0; padding: 0; }
+  aside li { margin-bottom: 2.4pt; font-size: 8.8pt; font-weight: 300; }
+  /* The email is the longest unbreakable string on the page. Sized to fit the
+     column whole rather than left to hyphenate itself across two lines. */
+  aside .contact li { font-size: 8.1pt; line-height: 1.34; overflow-wrap: anywhere; }
+  aside .edu b { display: block; font-weight: 700; color: #fff; font-size: 9pt; }
+  aside .edu span { font-size: 8.5pt; font-weight: 300; }
+
+  /* ───────────── main ───────────── */
+  main { padding: 0.3in 0.4in 0.04in 0.34in; margin-left: 2.18in; }
+  h1 {
+    font-size: 21pt;
+    font-weight: 900;
+    letter-spacing: 0.012em;
+    color: var(--navy);
+    margin: 0;
+    line-height: 1;
+  }
+  .role {
+    color: var(--gold);
+    font-weight: 700;
+    font-size: 10.2pt;
+    margin: 3pt 0 11pt;
+    letter-spacing: 0.015em;
+  }
+  h3 {
+    font-size: 9.6pt;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--navy);
+    font-weight: 700;
+    margin: 10pt 0 5pt;
+    padding-bottom: 2.5pt;
+    border-bottom: 1.4pt solid var(--gold);
+  }
+  h3:first-of-type { margin-top: 0; }
+  .summary { margin: 0; text-align: justify; }
+
+  .item { margin-bottom: 4.7pt; }
+  .item:last-child { margin-bottom: 0; }
+  .item .t { font-weight: 700; color: var(--navy); font-size: 9.8pt; }
+  .item .t em { font-weight: 400; font-style: italic; color: var(--ink-2); }
+  .item .meta {
+    color: var(--gold);
+    font-style: italic;
+    font-size: 8.4pt;
+    margin: 0.5pt 0 3pt;
+  }
+  ul.b { margin: 0; padding-left: 12pt; }
+  ul.b li { margin-bottom: 1.65pt; }
+  ul.b li::marker { color: var(--gold); }
+  b.k { color: var(--navy); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <aside>
+    <section>
+      <h2>Contact</h2>
+      <ul class="contact">
+        <li>714-988-5786</li>
+        <li>Jakebarnett2000@gmail.com</li>
+        <li>Yorba Linda, CA</li>
+        <li>jacobbarnett.dev</li>
+        <li>github.com/JacobBarnett</li>
+        <li>linkedin.com/in/jacobbarnett1234</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Simulation</h2>
+      <ul>
+        <li>Rust</li>
+        <li>WebAssembly (WASM)</li>
+        <li>Physics Simulation</li>
+        <li>Numerical Methods</li>
+        <li>Test-Driven Development</li>
+        <li>Data Visualization</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Frontend</h2>
+      <ul>
+        <li>React</li>
+        <li>React Native / Expo</li>
+        <li>JavaScript ES6+ / TypeScript</li>
+        <li>Three.js / WebGL</li>
+        <li>SVG / Canvas</li>
+        <li>HTML5 / CSS3</li>
+        <li>Redux / Tailwind</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Backend</h2>
+      <ul>
+        <li>Node.js / Express</li>
+        <li>Ruby on Rails</li>
+        <li>Go</li>
+        <li>REST APIs</li>
+        <li>PostgreSQL / SQL</li>
+        <li>Firebase / Firestore</li>
+        <li>Auth / JWT</li>
+        <li>Serverless Fns</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Tools</h2>
+      <ul>
+        <li>Git / GitHub</li>
+        <li>Docker</li>
+        <li>Vercel</li>
+        <li>Agile / Scrum</li>
+      </ul>
+    </section>
+
+    <section class="edu">
+      <h2>Education</h2>
+      <b>Full Stack Certification</b>
+      <span>BloomTech, 2025</span>
+    </section>
+  </aside>
+
+  <main>
+    <h1>JACOB BARNETT</h1>
+    <div class="role">Full Stack Software Engineer</div>
+
+    <h3>Summary</h3>
+    <p class="summary">
+      Full Stack Software Engineer who builds physics simulation and checks it against real
+      measurements rather than trusting it. Currently under contract on a live production Ruby on
+      Rails application. Independent work includes a Rust/WebAssembly physics engine running in the
+      browser, and a BLDC motor model built from Atlas Motion's published specifications and
+      validated against Atlas's own test data. BloomTech Full Stack Certification.
+    </p>
+
+    <h3>Projects</h3>
+
+    <div class="item">
+      <div class="t">Pathfinder Bench &mdash; a physics model of the Atlas Motion catalogue</div>
+      <div class="meta">jacobbarnett.dev/atlas | JavaScript, React, Three.js, hand-authored SVG, Node test runner</div>
+      <ul class="b">
+        <li>First-order BLDC model built from the three constants Atlas publishes, with
+          <b class="k">nothing fitted to their test data</b>, then pointed at the one run they have
+          published: two independent routes to terminal voltage agree to <b class="k">3.4%</b>, a
+          figure of merit of 0.604 derived rather than assumed, and the residual identified as
+          <b class="k">winding temperature rise</b> &mdash; the one term a first-order model omits,
+          matching the edge-of-power-band divergence Atlas documents</li>
+        <li>Added the thermal model the catalogue omits: asked for 900&nbsp;g of thrust a 2206.5
+          draws <b class="k">18.3&nbsp;A against a 23&nbsp;A rating</b> and still reaches the
+          150&deg;C magnet limit in 49&ndash;73 seconds, so above ~70% throttle the binding limit is
+          heat and not current</li>
+        <li>Generated the motor in WebGL from the published dimension table &mdash; 14 poles, 12
+          slots, bearings resolved from their designation, <b class="k">no model file</b> &mdash;
+          clickable into nine assemblies. Ranked design search, <b class="k">159 tests written
+          test-first</b></li>
+      </ul>
+    </div>
+
+    <div class="item">
+      <div class="t">Asteroid Mining Simulator</div>
+      <div class="meta">jacobbarnett.dev/mining | React, Rust, WebAssembly, Three.js, NASA JPL API</div>
+      <ul class="b">
+        <li>Rust physics engine implementing the Tsiolkovsky rocket equation and Hohmann transfer
+          delta-V, compiled to WebAssembly and executed entirely in browser with no backend</li>
+        <li>Reports a value as unpublished rather than estimating it, and a mission as impossible
+          rather than returning a plausible number</li>
+      </ul>
+    </div>
+
+    <div class="item">
+      <div class="t">Tesla Car UI Dashboard</div>
+      <div class="meta">jacobbarnett.dev/tesla | React, Three.js, Spotify OAuth 2.0</div>
+      <ul class="b">
+        <li>Model 3, Model Y and Cybertruck generated procedurally in Three.js <b class="k">from
+          published manufacturer dimensions</b>, surfaced by lofting a plan view, a profile and a
+          section rather than extruding a silhouette</li>
+        <li>72 tests assert the geometry matches those figures: height, wheelbase, track, and that
+          every wheel sits inside its arch</li>
+        <li>Full OAuth 2.0 Spotify integration (PKCE flow, live playback)</li>
+      </ul>
+    </div>
+
+    
+
+    <h3>Experience</h3>
+
+    <div class="item">
+      <div class="t">Contract Software Engineer | <em>TheTAGNetwork (digital business card platform, rebranding to DiDX)</em></div>
+      <div class="meta">2026 &ndash; Present</div>
+      <ul class="b">
+        <li>Maintain and extend a live, production Ruby on Rails application serving real users,
+          working alongside the founding team through an active rebrand</li>
+        <li>Built an isolated local development environment (custom Docker setup, sandboxed
+          credentials, push-protected git remote) to study and modify the legacy codebase with zero
+          risk to production</li>
+        <li>Audited the codebase and surfaced critical findings, including hardcoded credentials and
+          stale dependencies, for remediation with the client</li>
+        <li>Leading a parallel rebuild of the frontend in React. Stack: Ruby on Rails, React,
+          PostgreSQL, Redis, Sidekiq, Devise, Grape API, Docker</li>
+      </ul>
+    </div>
+
+    <div class="item">
+      <div class="t">Roofing Installer and Manager | <em>Barnett Roofing, Yorba Linda, CA</em></div>
+      <div class="meta">March 2022 &ndash; December 2025</div>
+      <ul class="b">
+        <li>Managed client communications, timelines and scheduling while self-studying software
+          engineering outside of work hours</li>
+      </ul>
+    </div>
+
+    <div class="item">
+      <div class="t">Assistant General Manager | <em>Crunch Fitness, Huntington Beach, CA</em></div>
+      <div class="meta">July 2018 &ndash; January 2021</div>
+      <ul class="b">
+        <li>Led a sales team to exceed quarterly targets through coaching and data tracking</li>
+      </ul>
+    </div>
+  </main>
+
+</div>
+</body>
+</html>
