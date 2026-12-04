@@ -1,8 +1,9 @@
 # Pathfinder Bench
 
 A first-order physics model of [Atlas Motion Systems](https://atlasmotion.com)' motor
-catalogue, built from their published specifications and checked against the one real
-test run they have published.
+catalogue, built from their published specifications and checked against the one real test
+run they have put out. I wrote it to show Atlas what I can do, so the page it feeds is
+addressed to them directly. This file is for whoever opens the source afterwards.
 
 **Live:** [jacobbarnett.dev/atlas](https://www.jacobbarnett.dev/atlas)
 
@@ -10,13 +11,46 @@ test run they have published.
 
 ## Why
 
-Atlas publishes three electrical constants for each motor — Kv, winding resistance and
-no-load current — along with a mass, a magnet grade and a temperature limit. They publish
-**no thrust figures for any motor in the catalogue**, and they publish a peak current with
-no duration beside it.
+Atlas publishes three electrical constants per motor (Kv, winding resistance, no-load
+current) with a mass, a magnet grade and a temperature limit. They publish **no thrust
+figures at all**, and the peak current has no duration printed beside it.
 
-That leaves two questions a buyer actually has, unanswered: *what will it pull*, and *how
-long can it pull it*. Three constants are enough to answer both, so this answers both.
+So the two questions a buyer actually has go unanswered: *what will it pull*, and *how long
+can it pull it*. Three constants turn out to be enough to answer both.
+
+The headline result is the second question. Put both of a motor's limits on one scale, as the
+share of each being used, and they do not arrive together: a 2206.5 at 1550 Kv on a 7×4 spends
+its **thermal** budget at **70% throttle** and its **current** budget not until **99%**.
+
+Everything between those two reads as healthy on an ammeter and cooks anyway. At the midpoint,
+85% throttle, it draws **17.9 A of a 23 A rating** with five amps still spare, makes 880 g of
+thrust, and reaches the 150 °C magnet limit in **51 to 78 seconds**. At full throttle it sits
+at 1.02× its current rating and **2.7× its thermal one**. Nothing on the datasheet says so,
+because a peak current published without a duration cannot.
+
+`mission.mjs` takes that result off the bench and puts it in an aircraft, where heat carries
+across the phases of a flight instead of starting fresh at each one. The useful output is a
+payload ceiling. The aircraft is a parts list rather than a round number — four catalogue
+motors at 48 g each plus a representative 7-inch build, **837 g all up**, every line marked
+published or typical. Flown in still air it stops at **1,787 g all-up because the magnets
+cook** — 324 g short of where the aircraft runs out of thrust, and
+with 3.1 A of the 23 A rating still unused. Mount the same motors in their own prop wash
+(0.6 W/K instead of 0.25) and the thermal ceiling moves past the thrust ceiling: the motor
+stops being the limit at all.
+
+Which limit binds is therefore not a property of the motor. It is a property of the frame it
+is bolted to, and that is a thing a datasheet cannot tell anyone.
+
+`joint.mjs` does the same for the other half of what Atlas builds. A robot joint lives at
+zero speed under load, where there is no back EMF to limit the current, no mechanical output
+to carry power away, and no prop wash to cool anything — so **every watt in is heat**. Torque
+at the output scales with the gear ratio, which means the current falls as 1/N and the heat
+as 1/N², and that square decides the actuator. Holding a 12 kg quadruped's knee on a 4112,
+a gearbox sized off the published current rating lands at **6.4:1, where the ammeter reads
+exactly 49.0 A of a 49 A rating** — and the joint reaches the 150 °C magnet limit in
+**46 seconds**. Holding it indefinitely takes **16.5:1**. Unlike the aircraft, this gap does
+not die under better cooling: it survives to 1.9 W/K, roughly eight times what the motor
+manages standing in open air.
 
 ## Does the model mean anything?
 
@@ -35,19 +69,20 @@ RPM**.
 | Model: back-EMF (13,329 ÷ 1100) + I·R (105.4 × 85 mΩ) | 21.08 V |
 | | **3.4% apart** |
 
-**Check 2 — the propeller.** Rather than assume a figure of merit and then announce that the
-model agrees with reality, the figure of merit is *derived* from their measurement and
-checked against the band real propellers occupy. It came out at **0.604**, inside the
-0.5–0.7 range, without being tuned to land there.
+**Check 2 — the propeller.** Assuming a figure of merit and then announcing that the model
+agrees with reality would be circular. So the figure of merit is *derived* from their
+measurement and then checked against the band real propellers occupy. It came out at
+**0.604**, inside the 0.5–0.7 range, with nothing tuned to put it there.
 
 **Check 3 — where the residual goes.** Closing the voltage check exactly needs **92 mΩ**
 against a catalogued **85 mΩ**. Copper gains about 0.4% resistance per degree, so the
 missing 7 mΩ is roughly **21 °C of winding rise** — and Atlas ran this motor *until the
 winding insulation melted*.
 
-A first-order model holds resistance constant. The 3.4% is not noise; it is the one term
-the model omits, appearing at the only operating point extreme enough to expose it. Which
-is the same divergence at the edges of the power band that Atlas describes in that article.
+A first-order model holds resistance constant, which is wrong, and 3.4% is about how wrong.
+The error is not scattered: it lands at the one operating point hot enough to expose it,
+which is the same divergence at the edges of the power band Atlas describes in that
+article. Their caveat falling out of my arithmetic is the reason I trust the rest of it.
 
 ## The thermal result
 
@@ -85,13 +120,20 @@ case.
 | `shelf.mjs` | Propellers, each tagged `measured` or `estimated` |
 | `designer.mjs` | Requirements in, ranked motion systems out |
 | `validate.mjs` | The checks against Atlas's published run |
+| `limits.mjs` | Which limit binds first, and the throttle band between them |
+| `mission.mjs` | One motor flying a real profile, and what the payload ceiling costs |
+| `joint.mjs` | The same motor held at zero speed, and the gear ratio heat demands |
+| `independent.node-test.mjs` | Every headline figure re-derived in closed form, importing only the catalogue |
 | `anatomy.mjs` | The nine assemblies: published dimensions, and the derived split |
 | `ui/Charts.jsx` | Hand-authored SVG, no charting library |
 | `ui/Motor3D.jsx` | The motor, built from `anatomy.mjs`, pickable and exploding |
 | `ui/LiveRun.jsx` | Run it until it fails; take it apart |
+| `ui/MotorLineup.jsx` | All three frames in one scene, at true relative scale |
+| `ui/Airframe.jsx` | The aircraft in plan view, drawn from the layout it derives |
+| `ui/Actuator.jsx` | A quasi-direct-drive joint in longitudinal section |
 
 ```bash
-npm run test:atlas    # 101 tests
+npm run test:atlas    # 159 tests
 ```
 
 ## The motor on the page
@@ -133,17 +175,19 @@ and nothing else, and the design search skips them rather than borrowing numbers
   thrust.
 - **Resistance is held constant.** Every full-throttle figure is therefore optimistic. The
   validation above measures that error against real data and finds it worth about 3.4%.
-- **The thermal model is one lump.** A real motor is not one temperature — the winding is
-  hotter than the stator, and the magnets sit across an air gap from the heat. This
-  understates the winding peak and overstates how fast the magnets follow it.
+- **The thermal model is one lump.** A real motor is several temperatures at once. The
+  winding runs hotter than the stator and the magnets sit across an air gap from where the
+  heat is made, so one lump understates the winding peak and overstates how fast the
+  magnets follow it.
 - **Throttle is modelled as scaled terminal voltage.** A real ESC adds commutation and
   switching losses that grow with throttle, and the pack sags under load.
 - **Static thrust only.** No forward flight, no propeller unloading, no ground effect.
 - **The figure of merit behind `cqFromCt` is an input, not a measurement.** It is the single
   assumption that most moves a predicted torque.
 
-Every one of these narrows with a thrust stand, which is why the shelf already distinguishes
-measured coefficients from estimated ones: there is somewhere for real data to go.
+Every one of these narrows with a load cell in the loop, which is why the shelf already
+tags coefficients `measured` or `estimated`. There is somewhere for real data to land the
+day there is any.
 
 ---
 

@@ -1,28 +1,69 @@
 // A design bench for Atlas Motion's motor catalogue.
 //
-// Atlas describes Vector as a platform that "translates program requirements
-// into a motion system design, simulates performance, and connects directly
-// to prototyping and production". This page is the first two of those three,
-// built on their published specifications.
+// Written as a letter to the people who build these motors, which is why the
+// page says "you" and "your run". It is a job application with working parts.
 //
-// It leads with the validation rather than the interactive part on purpose.
-// Anybody can ship a calculator; the question a reader should have is whether
-// its numbers mean anything, so the answer is the first thing on the page.
+// Atlas describes Vector as a platform that translates program requirements
+// into a motion system design and simulates its performance. This is a small,
+// honest version of that, built on nothing but what they publish.
+//
+// The validation sits near the top on purpose. Anyone can ship a calculator.
+// The first question an engineer should ask is whether its numbers mean
+// anything, so that answer comes before the toy.
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { MOTORS, PUBLISHED_RUN, variant } from "./atlas/catalog.mjs";
+import { MOTORS, PUBLISHED_RUN, motorById, variant } from "./atlas/catalog.mjs";
 import { validatePublishedRun } from "./atlas/validate.mjs";
 import { design } from "./atlas/designer.mjs";
 import { sweepThrottle } from "./atlas/bench.mjs";
 import { propByLabel } from "./atlas/shelf.mjs";
+import { limitCrossover } from "./atlas/limits.mjs";
+import { closingConductance, planetary, ratioCrossover, stagesFor } from "./atlas/joint.mjs";
+import {
+  AIRFRAME,
+  airframeLayout,
+  buildSheet,
+  flyMission,
+  hoverThrust,
+  payloadCeiling,
+} from "./atlas/mission.mjs";
 import { adiabaticRise, riseAt, thermalBudget, timeConstant } from "./atlas/thermal.mjs";
-import { SERIES, SweepChart, ThermalChart } from "./atlas/ui/Charts.jsx";
+import { KGF_N } from "./atlas/prop.mjs";
+import {
+  LimitChart,
+  MissionChart,
+  PayloadBar,
+  RatioChart,
+  SERIES,
+  SweepChart,
+  ThermalChart,
+} from "./atlas/ui/Charts.jsx";
+import Airframe from "./atlas/ui/Airframe.jsx";
+import Actuator from "./atlas/ui/Actuator.jsx";
 import LiveRun from "./atlas/ui/LiveRun.jsx";
+import MotorLineup from "./atlas/ui/MotorLineup.jsx";
 import "./AtlasBench.css";
 
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
+const pct0 = (v) => `${Math.round(v * 100)}%`;
 const int = (v) => Math.round(v).toLocaleString();
+
+/** A test in anatomy.node-test.mjs fails if this drifts from the real count. */
+const TEST_COUNT = 159;
+
+/* How well a frame cools a motor, as the three decisions somebody actually
+ * makes. The bench figure used everywhere else on this page is the first one,
+ * which is the pessimistic end: a motor sitting still in a room. */
+/* A motor inside a joint housing: no prop wash, no airflow of its own, and
+ * some conduction into the structure it is bolted to. Worse than the bench. */
+const JOINT_hA = 0.3;
+
+const COOLING = [
+  { hA: 0.25, label: "Still air", note: "The bench figure: a motor sitting still, with nothing moving over it. Pessimistic for anything that flies." },
+  { hA: 0.6, label: "Prop wash", note: "Motors mounted under their own downwash, which is what a normal frame gives you for free." },
+  { hA: 1.2, label: "Forced", note: "Deliberately cooled \u2014 ducted, or sitting in clean air at cruise speed." },
+];
 
 /* ─────────────────────────────── building blocks ───────────────────────── */
 
@@ -35,6 +76,23 @@ function Stat({ value, unit, label, detail, tone = "" }) {
       </div>
       <div className="ab-stat-l">{label}</div>
       <p className="ab-stat-d">{detail}</p>
+    </div>
+  );
+}
+
+function Detail({ summary, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="ab-detail">
+      <button
+        type="button"
+        className="ab-detail-b"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+      >
+        {open ? "\u2212" : "+"} {summary}
+      </button>
+      {open && <div className="ab-detail-c">{children}</div>}
     </div>
   );
 }
@@ -68,6 +126,69 @@ export default function AtlasBench() {
   const [showTable, setShowTable] = useState(false);
 
   const check = useMemo(() => validatePublishedRun(), []);
+
+  // The same motor, propeller and pack the live run uses, so the chart and
+  // the thing you just watched cook are the same operating point.
+  const cross = useMemo(
+    () =>
+      limitCrossover({
+        motor: motorById("2206.5"),
+        spec: variant("2206.5", 1550),
+        prop: propByLabel("7x4"),
+        cells: 4,
+        ambient_c: 25,
+        hA: 0.25,
+      }),
+    [],
+  );
+
+  // How well the frame cools the motor. Three presets rather than a slider,
+  // because the interesting thing is not a continuum: it is that the three
+  // mounting decisions land in two different regimes.
+  const [cooling, setCooling] = useState(COOLING[0].hA);
+
+  const flightArgs = useMemo(
+    () => ({
+      motor: motorById("2206.5"),
+      spec: variant("2206.5", 1550),
+      prop: propByLabel("7x4"),
+    }),
+    [],
+  );
+
+  const flight = useMemo(
+    () => flyMission({ ...flightArgs, hA: cooling }),
+    [flightArgs, cooling],
+  );
+  const ceiling = useMemo(
+    () => payloadCeiling({ ...flightArgs, hA: cooling }),
+    [flightArgs, cooling],
+  );
+  // The still-air ceiling is the baseline every other mounting is measured
+  // against, so it is computed once and not re-derived from a typed-in number.
+  const stillCeiling = useMemo(
+    () => payloadCeiling({ ...flightArgs, hA: COOLING[0].hA }),
+    [flightArgs],
+  );
+  const layout = useMemo(
+    () => airframeLayout({ motor: flightArgs.motor, prop: flightArgs.prop }),
+    [flightArgs],
+  );
+  const build = useMemo(() => buildSheet(flightArgs.motor, AIRFRAME.rotors), [flightArgs]);
+
+  // The robot half of what Atlas builds. The biggest frame, because a joint
+  // is a torque problem and a 450 Kv 4112 is the one with torque to give.
+  const jointArgs = useMemo(
+    () => ({ motor: motorById("4112"), spec: variant("4112", 450) }),
+    [],
+  );
+  const joint = useMemo(() => ratioCrossover({ ...jointArgs, hA: JOINT_hA }), [jointArgs]);
+  const gear = useMemo(() => planetary(jointArgs.motor), [jointArgs]);
+  const jointCloses = useMemo(() => closingConductance(jointArgs), [jointArgs]);
+  const peakThrottle = useMemo(
+    () => Math.max(...flight.phases.filter((p) => p.flyable).map((p) => p.throttle)),
+    [flight],
+  );
 
   // The tab is part of the page. Restored on the way out so the rest of the
   // site keeps its own title.
@@ -146,77 +267,299 @@ export default function AtlasBench() {
     <main className="ab">
       {/* ─────────────── hero ─────────────── */}
       <header className="ab-hero">
-        <p className="ab-eyebrow">An independent study of a published catalogue</p>
-        <h1>Pathfinder Bench</h1>
-        <p className="ab-sub">
-          A physics model of Atlas Motion's motors, checked against their own test data.
-        </p>
+        <p className="ab-eyebrow">For the engineers at Atlas Motion</p>
+        <h1>
+          Pathfinder Bench
+          <span>
+            Every motor in your catalogue, modelled from the specs you publish and checked
+            against your own test run. Press Run.
+          </span>
+        </h1>
         <p className="ab-by">
-          Built by <a href="https://www.jacobbarnett.dev">Jacob Barnett</a> ·{" "}
-          <a href="https://github.com/JacobBarnett/My-portfolio/tree/main/src/atlas">Source and tests</a> ·{" "}
-          <Link to="/">Other work</Link>
+          Jacob Barnett &middot; Yorba Linda, CA &middot;{" "}
+          <a href="https://github.com/JacobBarnett/My-portfolio/tree/main/src/atlas">
+            Source and {TEST_COUNT} tests
+          </a>{" "}
+          &middot; <Link to="/">Everything else I&rsquo;ve built</Link>
         </p>
       </header>
 
-      <LiveRun />
+      <nav className="ab-nav" aria-label="Sections">
+        <a href="#run">The motor</a>
+        <a href="#finding">The finding</a>
+        <a href="#flight">In an aircraft</a>
+        <a href="#joint">In a robot</a>
+        <a href="#check">Does it hold up</a>
+        <a href="#range">The range</a>
+        <a href="#bench">Design search</a>
+        <a href="#contact">Contact</a>
+      </nav>
+
+      <div id="run">
+        <LiveRun />
+      </div>
+
+      {/* ─────────────── the finding ─────────────── */}
+      <section className="ab-sec" id="finding">
+        <h2>The finding</h2>
+        <p className="ab-p ab-big">
+          Both of this motor&rsquo;s limits, each drawn as the share of itself being used.
+          They don&rsquo;t arrive together: heat runs out at{" "}
+          <b>{pct0(cross.thermal_at)} throttle</b>, current not until{" "}
+          <b>{pct0(cross.current_at)}</b>.
+        </p>
+
+        <LimitChart
+          rows={cross.rows}
+          thermalAt={cross.thermal_at}
+          currentAt={cross.current_at}
+          gap={cross.gap}
+        />
+
+        {cross.inside && (
+          <p className="ab-p">
+            Everything in the shaded band reads as healthy on an ammeter and cooks anyway.
+            Sit in the middle of it, at {pct0(cross.inside.throttle)} throttle, and you draw{" "}
+            {cross.inside.current_a.toFixed(1)}&nbsp;A of a{" "}
+            {cross.inside.peak_a}&nbsp;A rating, with{" "}
+            {cross.inside.spare_a.toFixed(1)}&nbsp;A still spare, for{" "}
+            {Math.round(cross.inside.thrust_g)}&nbsp;g of thrust. The magnets reach{" "}
+            {cross.inside.limit_c}&nbsp;&deg;C in{" "}
+            {cross.inside.seconds_adiabatic.toFixed(0)} to{" "}
+            {cross.inside.seconds_cooled.toFixed(0)} seconds. A peak current published with no
+            duration beside it can&rsquo;t tell anybody that.
+          </p>
+        )}
+
+        <Assumptions items={cross.assumes} label="What this crossover rests on" />
+      </section>
+
+      {/* ─────────────── the flight ─────────────── */}
+      <section className="ab-sec" id="flight">
+        <h2>The same motor, in an aircraft</h2>
+        <p className="ab-p ab-big">
+          A limit in percent is hard to act on, so here&rsquo;s the same motor doing a job.
+          Four of them under a 7-inch long-range quad, flying a{" "}
+          {Math.round(flight.seconds)}-second sortie. Nothing new gets assumed: the frame is
+          only as wide as the propellers force it to be, and the flight is the chart above
+          integrated over time.
+        </p>
+
+        <Airframe
+          layout={layout}
+          hoverG={(hoverThrust(AIRFRAME) / KGF_N) * 1000}
+          motorName="Pathfinder 2206.5"
+          propLabel={flightArgs.prop.label}
+          build={build}
+          auwG={AIRFRAME.auw_g}
+        />
+
+        <p className="ab-p">
+          Then fly it. Heat carries across the phases, so each one starts wherever the last
+          one left off. That&rsquo;s the part a spec sheet can&rsquo;t do for anybody: a climb
+          that&rsquo;s comfortable from cold is a different request after two minutes of cruise.
+          The lower panel is the half worth watching, because it&rsquo;s the only one a pilot
+          can actually see.
+        </p>
+
+        <div className="ab-cool" role="group" aria-label="How well the frame cools the motors">
+          {COOLING.map((c) => (
+            <button
+              key={c.hA}
+              type="button"
+              className={cooling === c.hA ? "on" : ""}
+              onClick={() => setCooling(c.hA)}
+              aria-pressed={cooling === c.hA}
+            >
+              {c.label}
+              <span>{c.hA} W/K</span>
+            </button>
+          ))}
+          <p className="ab-cool-note">{COOLING.find((c) => c.hA === cooling).note}</p>
+        </div>
+
+        <MissionChart flight={flight} />
+
+        <p className="ab-p">
+          As built, this aircraft never troubles the motor. It peaks at{" "}
+          {Math.round(flight.peak_c)}&nbsp;&deg;C of a {flight.limit_c}&nbsp;&deg;C limit and
+          pulls {flight.peak_current_a.toFixed(1)}&nbsp;A of{" "}
+          {flight.peak_a}&nbsp;A, because the hardest phase in the whole flight only asks{" "}
+          {pct0(peakThrottle)} throttle. That&rsquo;s a comfortable result, and it&rsquo;s the
+          wrong question. The useful one is how much more it could carry.
+        </p>
+
+        <PayloadBar ceiling={ceiling} />
+
+        {ceiling.binds === "heat" ? (
+          <p className="ab-p">
+            Heat takes the payload away first. This aircraft stops at{" "}
+            <b>{Math.round(ceiling.thermal_g)}&nbsp;g</b> all-up,{" "}
+            {Math.round(ceiling.thrust_g - ceiling.thermal_g)}&nbsp;g short of where it runs out
+            of thrust, and at that weight the motors are still{" "}
+            {ceiling.spare_a.toFixed(1)}&nbsp;A inside their rating. The same gap as the chart
+            above, now in the unit somebody buys.
+          </p>
+        ) : (
+          <p className="ab-p">
+            Cool the same motors properly and the heat ceiling moves past the thrust ceiling.
+            The aircraft now stops at <b>{Math.round(ceiling.thrust_g)}&nbsp;g</b> because
+            it&rsquo;s out of thrust, not because anything is too hot, and{" "}
+            {Math.round(ceiling.payload_g - stillCeiling.payload_g)}&nbsp;g of the payload it
+            gained came from the mounting alone.
+          </p>
+        )}
+
+        <p className="ab-p">
+          That&rsquo;s the part I&rsquo;d want to hand a customer. Which limit binds isn&rsquo;t
+          a property of your motor. It&rsquo;s a property of the frame somebody bolts it to, and
+          the only thing that tells them which regime they&rsquo;re in is a model like this one.
+        </p>
+
+        <Assumptions items={flight.assumes} label="What this flight rests on" />
+      </section>
+
+      {/* ──────────────── the joint ──────────────── */}
+      <section className="ab-sec" id="joint">
+        <h2>And the same motor holding still</h2>
+        <p className="ab-p ab-big">
+          You build for drones and robots, so here&rsquo;s the robot half. A joint spends
+          most of its life at <b>zero speed under load</b>, and that&rsquo;s the one place a
+          brushless motor is at its worst, for a reason that falls straight out of the same
+          three constants.
+        </p>
+
+        <Detail summary="Why standing still is the hard case">
+          <p className="ab-p">
+            No speed means no back EMF, so nothing opposes the supply but winding resistance
+            and the current is whatever the torque asks for. No speed also means no
+            mechanical output, because power is torque times speed. Every watt that goes in
+            is heat &mdash; not most of it, all of it. A propeller never does this to a
+            motor: it lets the thing spin up before the windings notice, then cools it with
+            its own wash. A joint offers neither.
+          </p>
+        </Detail>
+
+        <Actuator
+          motor={jointArgs.motor}
+          gear={gear}
+          ratio={joint.thermal_at}
+          stages={stagesFor(joint.thermal_at, gear.stage_max)}
+        />
+
+        <p className="ab-p">
+          Hold a quadruped&rsquo;s knee with it &mdash; {joint.torque_nm.toFixed(1)}&nbsp;N&middot;m
+          at the output, which is a 12&nbsp;kg robot&rsquo;s share on a 200&nbsp;mm link &mdash;
+          and the gear ratio decides everything. Torque at the output goes as the ratio, so
+          the current falls as 1/N and <b>the heat falls as 1/N&sup2;</b>. That square is the
+          whole design.
+        </p>
+
+        <RatioChart
+          rows={joint.rows}
+          currentAt={joint.current_at}
+          thermalAt={joint.thermal_at}
+          gap={joint.gap}
+        />
+
+        <p className="ab-p">
+          Size the gearbox off the current rating and you land at{" "}
+          <b>{joint.current_at.toFixed(1)}:1</b>, where the ammeter reads{" "}
+          {joint.naive.current_a.toFixed(1)}&nbsp;A against a {jointArgs.spec.peak_a}&nbsp;A
+          rating. Dead on spec, nothing over any published number. That joint makes{" "}
+          {Math.round(joint.naive.heat_w)}&nbsp;W of heat with nowhere to put it, heads for{" "}
+          {Math.round(joint.naive.steady_c)}&nbsp;&deg;C, and reaches the{" "}
+          {joint.naive.limit_c}&nbsp;&deg;C magnet limit in{" "}
+          <b>{Math.round(joint.naive.seconds_cooled)} seconds</b>. A robot standing still,
+          inside its rating, losing its magnets before it has done anything.
+        </p>
+
+        <p className="ab-p">
+          It needs <b>{joint.thermal_at.toFixed(1)}:1</b> to hold that stance indefinitely,
+          which is {(joint.thermal_at / joint.current_at).toFixed(1)}&times; the gearbox the
+          amps asked for. And that ratio is buildable: the sun gear has to be bored for the
+          4112&rsquo;s {gear.shaft_mm}&nbsp;mm shaft and the ring has to fit inside the
+          frame, which caps one planetary stage at {gear.stage_max.toFixed(1)}:1, so this is
+          a two-stage actuator either way.
+        </p>
+
+        <p className="ab-p">
+          Cool it better and the gap shrinks, but it doesn&rsquo;t close until{" "}
+          {jointCloses.toFixed(1)}&nbsp;W/K &mdash;{" "}
+          {(jointCloses / JOINT_hA).toFixed(1)}&times; the conductance this section assumes
+          for a motor sealed inside a joint. On an aircraft the same finding dies under prop
+          wash. A joint has no wash to go and find.
+        </p>
+
+        <Assumptions items={joint.assumes} label="What this joint rests on" />
+      </section>
 
       {/* ─────────────── validation ─────────────── */}
-      <section className="ab-sec">
-        <h2>Does the model mean anything?</h2>
+      <section className="ab-sec" id="check">
+        <h2>Does any of that hold up?</h2>
         <p className="ab-p">
-          Atlas publishes three constants for each motor and no thrust figures for any of them.
-          Everything above is built from those constants alone: the speed is what the solver
-          found, the heat is the thermal model, and the stop is their published magnet limit.
-          So the question worth asking is whether any of it is true.
-        </p>
-        <p className="ab-p">
-          Atlas has published one real run: a 3115 at 1100&nbsp;Kv on a 10&times;5&times;3, in{" "}
-          <a href={PUBLISHED_RUN.source}>Atlas Testing</a>, 15 September 2026. Peaks of{" "}
-          {PUBLISHED_RUN.peak_current_a}&nbsp;A, {(PUBLISHED_RUN.peak_electrical_w / 1000).toFixed(2)}&nbsp;kW,{" "}
-          {PUBLISHED_RUN.peak_thrust_kgf}&nbsp;kgf and {int(PUBLISHED_RUN.peak_rpm)}&nbsp;RPM. Nothing below is
-          fitted to those numbers &mdash; the model is built from the catalogue alone and then
-          pointed at them.
+          Checked against the one run you&rsquo;ve published: the 3115 at 1100&nbsp;Kv on a
+          10&times;5&times;3, in <a href={PUBLISHED_RUN.source}>Atlas Testing</a>.
+          {" "}{PUBLISHED_RUN.peak_current_a}&nbsp;A,{" "}
+          {(PUBLISHED_RUN.peak_electrical_w / 1000).toFixed(2)}&nbsp;kW,{" "}
+          {PUBLISHED_RUN.peak_thrust_kgf}&nbsp;kgf, {int(PUBLISHED_RUN.peak_rpm)}&nbsp;RPM. I built
+          the model from the catalogue first, then pointed it at that run. Nothing in it is
+          fitted to those four numbers.
         </p>
 
         <div className="ab-stats">
           <Stat
             value={pct(Math.abs(check.checks.voltage.error))}
             label="Terminal voltage, two ways"
-            detail={`Back EMF plus the winding drop gives ${check.checks.voltage.predicted.toFixed(2)} V. Their power over their current gives ${check.checks.voltage.measured.toFixed(2)} V. The two routes share no terms.`}
+            detail={`Back EMF plus the winding drop says ${check.checks.voltage.predicted.toFixed(2)} V. Your own power divided by your own current says ${check.checks.voltage.measured.toFixed(2)} V. The two routes don't share a single term.`}
           />
           <Stat
             value={check.checks.figure_of_merit.implied.toFixed(3)}
             label="Implied propeller figure of merit"
-            detail="Derived from their measurement rather than assumed, then checked against the 0.5–0.7 band real propellers occupy. It landed inside without being tuned."
+            detail="I didn't assume this, I solved for the value your run implies. Real propellers live between 0.5 and 0.7. Nothing was tuned to land it there."
           />
           <Stat
             value={check.reconciliation.implied_winding_rise_c.toFixed(0)}
             unit="°C"
             label="Where the residual goes"
-            detail={`Closing the gap exactly needs ${(check.reconciliation.required_rm_ohm * 1000).toFixed(0)} mΩ against a catalogued ${(check.reconciliation.catalogued_rm_ohm * 1000).toFixed(0)}. Copper gains 0.4% per degree, and they ran this motor until the insulation melted.`}
+            detail={`Closing the gap needs ${(check.reconciliation.required_rm_ohm * 1000).toFixed(0)} mΩ where the catalogue says ${(check.reconciliation.catalogued_rm_ohm * 1000).toFixed(0)}. Copper gains 0.4% per °C. You ran that motor until the insulation let go, so ${check.reconciliation.implied_winding_rise_c.toFixed(0)} °C of extra winding isn't a stretch.`}
             tone="ab-stat-key"
           />
         </div>
 
-        <p className="ab-p ab-note">
-          That last one is the interesting result. A first-order model holds resistance
-          constant, so the 3.4% it misses by is not noise &mdash; it is the one term the model
-          leaves out, appearing at the only operating point extreme enough to expose it.
-          Which is the same divergence at the edges of the power band that Atlas describes
-          in that article.
-        </p>
+        <Detail summary="Why the third tile is the interesting one">
+          <p className="ab-p">
+            My model holds winding resistance fixed, which is wrong, and 3.4% is roughly how
+            wrong. The error isn't scattered either. It lands at the one operating point hot
+            enough to expose it, which is the same divergence at the edges of the power band
+            you wrote about in that article. Seeing your own caveat fall out of my
+            arithmetic is why I trust the rest of it.
+          </p>
+        </Detail>
 
         <Assumptions items={check.caveats.concat(check.checks.voltage.assumes)} />
       </section>
 
+      {/* ─────────────── the range ─────────────── */}
+      <section className="ab-sec" id="range">
+        <h2>The whole range, at true scale</h2>
+        <p className="ab-p">
+          Same function, three rows of your dimension table. The 4112 is drawn 1.6&times;
+          the diameter of the 2206.5 because that&rsquo;s the ratio you publish, and they
+          share one camera so the comparison can&rsquo;t cheat. Each one turns at the no-load
+          speed its own Kv gives on the middle of its own rated pack.
+        </p>
+        <MotorLineup />
+      </section>
+
       {/* ─────────────── the bench ─────────────── */}
-      <section className="ab-sec">
+      <section className="ab-sec" id="bench">
         <h2>Requirements in, a motion system out</h2>
         <p className="ab-p">
-          Every catalogued motor against every propeller it could sensibly turn, ranked by
-          grams of thrust per electrical watt. Designs that fail are kept in the list with
-          the reason, because &ldquo;nothing works&rdquo; is less useful than knowing which
-          limit to move.
+          A small version of Vector&rsquo;s front half: every catalogued motor against every
+          propeller it could sensibly turn, ranked by grams of thrust per electrical watt.
+          Failed designs stay in the table with the limit that stopped them, because that&rsquo;s
+          the part someone can act on.
         </p>
 
         <div className="ab-controls">
@@ -379,9 +722,8 @@ export default function AtlasBench() {
             {chosen.motor} at {chosen.kv} Kv, {chosen.prop}, {cells}S
           </h2>
           <p className="ab-p">
-            Three measures on one throttle axis and three separate scales, because thrust,
-            current and efficiency have no common unit and drawing them against two y-axes
-            would invent a relationship between them.
+            Three measures, one throttle axis, three separate scales. They share no unit, and
+            stacking them on two y-axes would imply a relationship that isn&rsquo;t there.
           </p>
 
           <SweepChart rows={sweep} ratedCurrent={chosen.peak_a} />
@@ -424,13 +766,19 @@ export default function AtlasBench() {
             <>
               <h3 className="ab-h3">How long can it hold that?</h3>
               <p className="ab-p">
-                The catalogue gives a peak current with no duration beside it, which cannot
-                be acted on. {chosen.heat_w.toFixed(0)}&nbsp;W of loss into a{" "}
-                {variant(chosen.motor, chosen.kv).mass_g}&nbsp;g motor is a clock, and the
-                magnets reach their limit before the windings reach theirs. A melted winding
-                stops the motor and announces itself; a part-demagnetised rotor just flies
-                home at a quietly lower Kv.
+                The number I think is missing from the catalogue.{" "}
+                {chosen.heat_w.toFixed(0)}&nbsp;W of loss into{" "}
+                {variant(chosen.motor, chosen.kv).mass_g}&nbsp;g of motor is a clock, and it
+                starts the moment the throttle goes up.
               </p>
+              <Detail summary="Why the magnets are the limit and not the windings">
+                <p className="ab-p">
+                  The magnets reach 150&nbsp;&deg;C before the windings reach 180, and that
+                  ordering matters more than the gap suggests. A cooked winding stops the
+                  motor and tells you about it. A partly demagnetised rotor flies the mission,
+                  lands fine, and comes back quietly slower every time after that.
+                </p>
+              </Detail>
               <div className={`ab-verdict ${thermal.budget.sustainable ? "ab-ok" : "ab-bad"}`}>
                 <span className="ab-pick-k">Thermal verdict</span>
                 {thermal.budget.sustainable ? (
@@ -449,7 +797,7 @@ export default function AtlasBench() {
                         : "∞"}{" "}
                       seconds
                     </b>
-                    , depending on how well it is cooled. Whatever the datasheet's peak current
+                    , depending on how well it's cooled. Whatever the datasheet's peak current
                     says, this is a burst, not a cruise.
                   </>
                 )}
@@ -465,54 +813,38 @@ export default function AtlasBench() {
         </section>
       )}
 
-      {/* ─────────────── honesty ─────────────── */}
-      <section className="ab-sec ab-wrong">
-        <h2>Where this model is wrong</h2>
-        <ul className="ab-wrong-l">
-          <li>
-            <b>Propeller coefficients are estimates.</b> One entry on the shelf is inferred
-            from Atlas's published run and marked <i>measured</i>; the rest are typical
-            values for their class. They are good enough to rank candidates against each
-            other and not good enough to promise an absolute thrust.
-          </li>
-          <li>
-            <b>Resistance is held constant.</b> Copper gains about 0.4% per degree, so every
-            full-throttle figure here is optimistic. The validation above measures exactly
-            this error against real data and finds it worth about 3.4%.
-          </li>
-          <li>
-            <b>The thermal model is one lump.</b> A real motor is not one temperature: the
-            winding is hotter than the stator, and the magnets sit across an air gap from
-            the heat. This understates the winding peak and overstates how fast the magnets
-            follow it.
-          </li>
-          <li>
-            <b>Throttle is modelled as scaled voltage.</b> A real ESC adds commutation and
-            switching losses that grow with throttle, and the pack sags under load.
-          </li>
-          <li>
-            <b>Static thrust only.</b> No forward flight, no propeller unloading, no ground
-            effect.
-          </li>
-          <li>
-            <b>Three of the nine catalogued variants can be modelled.</b> The others publish
-            no constants, and the honest response to that is to leave them out rather than
-            borrow a neighbour's numbers.
-          </li>
-        </ul>
+      {/* ─────────────── the ask ─────────────── */}
+      <section className="ab-sec ab-why" id="contact">
+        <h2>Who built this</h2>
         <p className="ab-p">
-          Every one of these would be narrowed by a thrust stand, which is the obvious next
-          step and the reason the data path is already there.
+          I&rsquo;m Jacob Barnett, a software engineer in Yorba Linda. Right now I&rsquo;m
+          under contract on a live production Rails app. What I build on my own is mostly
+          simulation: a physics engine in Rust that runs in a browser tab, a fleet of
+          self-driving cars crossing Los Angeles, a Tesla configurator that builds each car
+          from its dimension table instead of loading a model file. That last one is the
+          trick I pointed at your motor.
+        </p>
+        <p className="ab-p">
+          There are {TEST_COUNT} tests behind this page and they&rsquo;re the part I&rsquo;d
+          look at first. Every number it gives you comes with the assumptions behind it.
+        </p>
+        <p className="ab-p">
+          I&rsquo;m about an hour from Long Beach and I&rsquo;d like to come talk.
+        </p>
+        <p className="ab-p ab-cta">
+          <a href="mailto:jakebarnett2000@gmail.com">jakebarnett2000@gmail.com</a>
+          <span className="ab-dim"> &middot; </span>
+          <a href="https://www.jacobbarnett.dev">jacobbarnett.dev</a>
         </p>
       </section>
 
       <footer className="ab-foot">
         <p>
-          Specifications read from{" "}
-          <a href="https://atlasmotion.com/order">atlasmotion.com</a> on 30 November 2026.
-          Not affiliated with Atlas Motion Systems.{" "}
-          {MOTORS.length} motors catalogued, {MOTORS.flatMap((m) => m.variants).length} variants
-          listed, 3 with published constants.
+          Specifications read off{" "}
+          <a href="https://atlasmotion.com/order">atlasmotion.com</a> on 30 November 2026:{" "}
+          {MOTORS.length} motors, {MOTORS.flatMap((m) => m.variants).length} variants listed,
+          3 of them with the constants needed to model anything. Written by me, on my own
+          time, with no involvement from Atlas Motion Systems.
         </p>
         <p>
           <a href="https://github.com/JacobBarnett/My-portfolio/tree/main/src/atlas">

@@ -432,3 +432,780 @@ export function ThermalChart({ curves, limit_c, ambient_c, width = 640, height =
     </figure>
   );
 }
+
+/* ─────────────────────── which limit binds, and where ──────────────────
+ *
+ * Both limits on one axis, each as the fraction of itself being used, so
+ * they can be compared without a second y-scale inventing a relationship
+ * between amps and degrees. 1.0 is failure for both. The band between the
+ * two crossings is the finding: throttle settings where the ammeter reads
+ * comfortable and the magnets cook anyway.
+ *
+ * Heat takes the warm hue and current the cool one. Both come from the
+ * validated three-slot set, so the pair stays separable in CVD, and the
+ * mapping matches the glowing windings elsewhere on the page. */
+
+const HEAT = SERIES.current;
+const AMPS = SERIES.thrust;
+
+export function LimitChart({ rows, thermalAt, currentAt, gap, width = 640, height = 250 }) {
+  const [hover, setHover] = useState(null);
+  const ref = useRef(null);
+
+  const plotH = height - PAD.top;
+  const plotW = width - PAD.left - PAD.right;
+  const maxY = Math.max(1.35, ...rows.map((r) => r.thermal_frac)) * 1.06;
+
+  const sx = (t) => PAD.left + t * plotW;
+  const sy = (v) => PAD.top + plotH - (Math.min(v, maxY) / maxY) * plotH;
+
+  const line = (pick) =>
+    rows
+      .filter((r) => pick(r) != null)
+      .map((r, i) => `${i ? "L" : "M"}${sx(r.throttle).toFixed(2)},${sy(pick(r)).toFixed(2)}`)
+      .join("");
+
+  const pick = useCallback(
+    (clientX) => {
+      const el = ref.current;
+      if (!el) return;
+      const box = el.getBoundingClientRect();
+      const t = (((clientX - box.left) / box.width) * width - PAD.left) / plotW;
+      const i = Math.round(t * (rows.length - 1));
+      setHover(Math.max(0, Math.min(rows.length - 1, i)));
+    },
+    [rows.length, width, plotW],
+  );
+
+  const onKey = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    setHover((h) => {
+      const next = (h ?? 0) + (e.key === "ArrowRight" ? 1 : -1);
+      return Math.max(0, Math.min(rows.length - 1, next));
+    });
+  };
+
+  const at = hover != null ? rows[hover] : null;
+  const pc = (v) => `${Math.round(v * 100)}%`;
+  const last = rows[rows.length - 1];
+
+  return (
+    <figure className="ab-figure">
+      <svg
+        ref={ref}
+        viewBox={`0 0 ${width} ${height + AXIS_BAND}`}
+        className="ab-svg"
+        role="img"
+        aria-label={
+          `How much of each limit is used against throttle. The thermal limit is reached at ` +
+          `${pc(thermalAt)} throttle and the current limit at ${pc(currentAt)}, so between them ` +
+          `the motor is over its thermal limit while still inside its current rating.`
+        }
+        tabIndex={0}
+        onKeyDown={onKey}
+        onMouseMove={(e) => pick(e.clientX)}
+        onMouseLeave={() => setHover(null)}
+        onTouchStart={(e) => pick(e.touches[0].clientX)}
+        onTouchMove={(e) => pick(e.touches[0].clientX)}
+      >
+        <text x={0} y={PAD.top - 3} className="ab-panel-label" fill={INK.secondary}>
+          Share of each limit used <tspan fill={INK.muted}>(1.0 = at the limit)</tspan>
+        </text>
+
+        {[0, 0.5, 1, 1.5, 2, 2.5].filter((t) => t <= maxY).map((t) => (
+          <g key={t}>
+            <line
+              x1={PAD.left}
+              x2={width - PAD.right}
+              y1={sy(t)}
+              y2={sy(t)}
+              stroke={INK.grid}
+              strokeWidth="1"
+            />
+            <text x={PAD.left - 8} y={sy(t) + 3.5} textAnchor="end" className="ab-tick" fill={INK.muted}>
+              {t.toFixed(1)}
+            </text>
+          </g>
+        ))}
+
+        {/* The band is the point of the chart, so it is drawn before the
+            curves and sits underneath them. */}
+        {gap && (
+          <g>
+            <rect
+              x={sx(gap.from)}
+              y={PAD.top}
+              width={sx(gap.to) - sx(gap.from)}
+              height={plotH}
+              fill="rgba(217, 89, 38, 0.11)"
+            />
+            {[gap.from, gap.to].map((t) => (
+              <line
+                key={t}
+                x1={sx(t)}
+                x2={sx(t)}
+                y1={PAD.top}
+                y2={PAD.top + plotH}
+                stroke={HEAT}
+                strokeWidth="1"
+                strokeDasharray="3 3"
+                opacity="0.75"
+              />
+            ))}
+            <text
+              x={(sx(gap.from) + sx(gap.to)) / 2}
+              y={PAD.top + plotH - 30}
+              textAnchor="middle"
+              className="ab-band"
+              fill={INK.text}
+            >
+              heat says no
+            </text>
+            <text
+              x={(sx(gap.from) + sx(gap.to)) / 2}
+              y={PAD.top + plotH - 14}
+              textAnchor="middle"
+              className="ab-band"
+              fill={INK.secondary}
+            >
+              current says fine
+            </text>
+          </g>
+        )}
+
+        {/* 1.0 is failure. It is an annotation, not a series. */}
+        <line
+          x1={PAD.left}
+          x2={width - PAD.right}
+          y1={sy(1)}
+          y2={sy(1)}
+          stroke={STATUS.critical}
+          strokeWidth="2"
+        />
+        <text x={PAD.left + 4} y={sy(1) - 6} className="ab-ref" fill={STATUS.critical}>
+          at the limit
+        </text>
+
+        <path d={line((r) => r.current_frac)} fill="none" stroke={AMPS} strokeWidth="2"
+              strokeLinejoin="round" strokeLinecap="round" />
+        <path d={line((r) => r.thermal_frac)} fill="none" stroke={HEAT} strokeWidth="2"
+              strokeLinejoin="round" strokeLinecap="round" />
+
+        {/* Direct labels at the right-hand end, so the two curves are named
+            on the chart as well as in the legend. */}
+        <text x={sx(1) - 6} y={sy(Math.min(last.thermal_frac, maxY)) + 14} textAnchor="end"
+              className="ab-callout" fill={HEAT}>
+          heat {last.thermal_frac.toFixed(1)}&times;
+        </text>
+        {last.current_frac != null && (
+          <text x={sx(1) - 6} y={sy(last.current_frac) - 9} textAnchor="end"
+                className="ab-callout" fill={AMPS}>
+            current {last.current_frac.toFixed(2)}&times;
+          </text>
+        )}
+
+        {at && (
+          <g>
+            <line x1={sx(at.throttle)} x2={sx(at.throttle)} y1={PAD.top} y2={PAD.top + plotH}
+                  stroke={INK.axis} strokeWidth="1" />
+            <circle cx={sx(at.throttle)} cy={sy(at.thermal_frac)} r="4.5" fill={HEAT}
+                    stroke={INK.surface} strokeWidth="2" />
+            {at.current_frac != null && (
+              <circle cx={sx(at.throttle)} cy={sy(at.current_frac)} r="4.5" fill={AMPS}
+                      stroke={INK.surface} strokeWidth="2" />
+            )}
+          </g>
+        )}
+
+        {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+          <text key={t} x={sx(t)} y={height + 12} textAnchor="middle" className="ab-tick" fill={INK.muted}>
+            {pc(t)}
+          </text>
+        ))}
+        <text x={PAD.left + plotW / 2} y={height + 30} textAnchor="middle" className="ab-axis-title"
+              fill={INK.muted}>
+          THROTTLE
+        </text>
+      </svg>
+
+      <div className="ab-legend">
+        <span className="ab-legend-item">
+          <i style={{ background: HEAT }} /> Thermal, against the magnet limit
+        </span>
+        <span className="ab-legend-item">
+          <i style={{ background: AMPS }} /> Current, against the rated peak
+        </span>
+      </div>
+
+      <figcaption className="ab-caption">
+        {at ? (
+          <>
+            At {pc(at.throttle)} throttle: {at.current_a.toFixed(1)}&nbsp;A
+            {at.current_frac != null && <> ({(at.current_frac * 100).toFixed(0)}% of rating)</>},
+            heat settling at {(at.thermal_frac * 100).toFixed(0)}% of what the magnets allow.
+          </>
+        ) : (
+          <>
+            Hover or use arrow keys to read any throttle setting. Both curves are fractions of
+            their own limit, so 1.0 is failure for either.
+          </>
+        )}
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ------------------------------------------------------------------------ *
+ * The flight.
+ *
+ * Temperature and current over one mission, stacked, sharing a time axis.
+ * Stacked rather than overlaid for the usual reason — degrees and amps have
+ * no common scale and two y-axes would invent a relationship — but here the
+ * separation is also the argument. The reader is meant to look at the lower
+ * panel staying flat and well inside its rating while the upper one climbs,
+ * because that is precisely what a pilot watching an ammeter would see.
+ *
+ * The temperature panel's baseline is ambient, not zero. A motor cannot be
+ * colder than the air around it, so zero is not a meaningful floor here; the
+ * axis says which it is rather than leaving a reader to assume.
+ * ------------------------------------------------------------------------ */
+
+/* The phase names get a band of their own above the panel label, because the
+ * two sat on the same baseline and collided. */
+const STRIP = 34;
+const PHASE_Y = 13;
+const TEMP_H = 142;
+const PANEL_GAP = 30;
+const AMPS_H = 92;
+
+export function MissionChart({ flight, width = 640 }) {
+  const [hover, setHover] = useState(null);
+  const ref = useRef(null);
+
+  const { trace, limit_c, ambient_c, peak_a, seconds } = flight;
+  const flyable = useMemo(() => flight.phases.filter((p) => p.flyable), [flight.phases]);
+
+  // Cumulative phase spans, so the bands are the flight's own structure and
+  // not a set of marks placed by eye.
+  const bands = useMemo(() => {
+    let t = 0;
+    return flyable.map((p) => {
+      const from = t;
+      t += p.seconds;
+      return { ...p, from, to: t };
+    });
+  }, [flyable]);
+
+  const plotW = width - PAD.left - PAD.right;
+  const tempTop = STRIP + PAD.top;
+  /* Roughly the width of a monospace character at the phase label's size.
+   * A full name is used when it fits, a short one when it does not, and
+   * nothing at all rather than a name overflowing into its neighbour. */
+  const fits = (text, w) => text.length * 6.3 < w - 6;
+  const ampsTop = tempTop + TEMP_H + PANEL_GAP;
+  const height = ampsTop + AMPS_H;
+
+  const maxTemp = Math.max(limit_c, ...trace.map((r) => r.temp_c)) * 1.05;
+  const maxAmps = Math.max(peak_a ?? 0, ...trace.map((r) => r.current_a)) * 1.14;
+
+  const sx = (t) => PAD.left + (t / seconds) * plotW;
+  const syT = (c) =>
+    tempTop + TEMP_H - ((c - ambient_c) / (maxTemp - ambient_c)) * TEMP_H;
+  const syA = (a) => ampsTop + AMPS_H - (a / maxAmps) * AMPS_H;
+
+  const path = (y) =>
+    trace.map((r, i) => `${i ? "L" : "M"}${sx(r.t).toFixed(2)},${y(r).toFixed(2)}`).join("");
+
+  const pick = useCallback(
+    (clientX) => {
+      const el = ref.current;
+      if (!el) return;
+      const box = el.getBoundingClientRect();
+      const t = (((clientX - box.left) / box.width) * width - PAD.left) / plotW;
+      const i = Math.round(t * (trace.length - 1));
+      setHover(Math.max(0, Math.min(trace.length - 1, i)));
+    },
+    [trace.length, width, plotW],
+  );
+
+  const onKey = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const stride = Math.max(1, Math.round(trace.length / 60));
+    setHover((h) => {
+      const next = (h ?? 0) + (e.key === "ArrowRight" ? stride : -stride);
+      return Math.max(0, Math.min(trace.length - 1, next));
+    });
+  };
+
+  const at = hover != null ? trace[hover] : null;
+  const atPhase = at ? bands.find((b) => at.t >= b.from && at.t <= b.to) : null;
+  const tempTicks = ticks(maxTemp - ambient_c, 3).map((v) => v + ambient_c);
+  const ampTicks = ticks(maxAmps, 3);
+  const timeTicks = ticks(seconds, 4);
+
+  return (
+    <figure className="ab-figure">
+      <svg
+        ref={ref}
+        viewBox={`0 0 ${width} ${height + AXIS_BAND}`}
+        className="ab-svg"
+        role="img"
+        aria-label={
+          `Motor temperature and current over a ${Math.round(seconds)} second flight of ` +
+          `${bands.length} phases. Temperature peaks at ${Math.round(flight.peak_c)} °C against a ` +
+          `${limit_c} °C magnet limit, while current peaks at ${flight.peak_current_a.toFixed(1)} A ` +
+          `against a ${peak_a} A rating.`
+        }
+        tabIndex={0}
+        onKeyDown={onKey}
+        onMouseMove={(e) => pick(e.clientX)}
+        onMouseLeave={() => setHover(null)}
+        onTouchStart={(e) => pick(e.touches[0].clientX)}
+        onTouchMove={(e) => pick(e.touches[0].clientX)}
+      >
+        {/* Phase bands, drawn first and underneath everything. Alternating
+            rather than coloured: they are structure, not data, and seven
+            categorical hues here would read as seven series. */}
+        {bands.map((b, i) => (
+          <g key={b.key}>
+            {i % 2 === 1 && (
+              <rect
+                x={sx(b.from)}
+                y={0}
+                width={sx(b.to) - sx(b.from)}
+                height={height}
+                fill={INK.text}
+                fillOpacity="0.035"
+              />
+            )}
+            {i > 0 && (
+              <line
+                x1={sx(b.from)}
+                x2={sx(b.from)}
+                y1={0}
+                y2={height}
+                stroke={INK.axis}
+                strokeWidth="1"
+              />
+            )}
+            {(() => {
+              const w = sx(b.to) - sx(b.from);
+              const text = fits(b.label, w) ? b.label : fits(b.short, w) ? b.short : null;
+              return text == null ? null : (
+                <text
+                  x={(sx(b.from) + sx(b.to)) / 2}
+                  y={PHASE_Y}
+                  textAnchor="middle"
+                  className="ab-phase"
+                  fill={INK.muted}
+                >
+                  {text}
+                </text>
+              );
+            })()}
+          </g>
+        ))}
+
+        {/* Temperature. */}
+        <text x={0} y={tempTop - 7} className="ab-panel-label" fill={INK.secondary}>
+          Motor temperature <tspan fill={INK.muted}>(°C, from {ambient_c} ambient)</tspan>
+        </text>
+        {tempTicks.map((c) => (
+          <g key={c}>
+            <line x1={PAD.left} x2={width - PAD.right} y1={syT(c)} y2={syT(c)} stroke={INK.grid} strokeWidth="1" />
+            <text x={PAD.left - 8} y={syT(c) + 3.5} textAnchor="end" className="ab-tick" fill={INK.muted}>
+              {Math.round(c)}
+            </text>
+          </g>
+        ))}
+        <line
+          x1={PAD.left}
+          x2={width - PAD.right}
+          y1={syT(limit_c)}
+          y2={syT(limit_c)}
+          stroke={STATUS.critical}
+          strokeWidth="2"
+        />
+        <text x={width - PAD.right} y={syT(limit_c) - 5} textAnchor="end" className="ab-ref" fill={STATUS.critical}>
+          {`${limit_c} °C — magnets`}
+        </text>
+        <path d={path((r) => syT(r.temp_c))} fill="none" stroke={SERIES.current} strokeWidth="2" />
+
+        {/* Current. */}
+        <text x={0} y={ampsTop - 5} className="ab-panel-label" fill={INK.secondary}>
+          Current <tspan fill={INK.muted}>(A per motor)</tspan>
+        </text>
+        {ampTicks.map((a) => (
+          <g key={a}>
+            <line x1={PAD.left} x2={width - PAD.right} y1={syA(a)} y2={syA(a)} stroke={INK.grid} strokeWidth="1" />
+            <text x={PAD.left - 8} y={syA(a) + 3.5} textAnchor="end" className="ab-tick" fill={INK.muted}>
+              {Math.round(a)}
+            </text>
+          </g>
+        ))}
+        {peak_a != null && (
+          <>
+            <line
+              x1={PAD.left}
+              x2={width - PAD.right}
+              y1={syA(peak_a)}
+              y2={syA(peak_a)}
+              stroke={STATUS.critical}
+              strokeWidth="2"
+            />
+            <text x={width - PAD.right} y={syA(peak_a) - 5} textAnchor="end" className="ab-ref" fill={STATUS.critical}>
+              {`${peak_a} A — rated`}
+            </text>
+          </>
+        )}
+        <path d={path((r) => syA(r.current_a))} fill="none" stroke={SERIES.thrust} strokeWidth="2" />
+
+        {/* Time axis, shared. */}
+        <line x1={PAD.left} x2={width - PAD.right} y1={height} y2={height} stroke={INK.axis} strokeWidth="1" />
+        {timeTicks.map((t) => (
+          <text key={t} x={sx(t)} y={height + 15} textAnchor="middle" className="ab-tick" fill={INK.muted}>
+            {Math.round(t)}
+          </text>
+        ))}
+        <text x={PAD.left + plotW / 2} y={height + 31} textAnchor="middle" className="ab-axis-title" fill={INK.secondary}>
+          Seconds into the flight
+        </text>
+
+        {/* Crosshair across both panels, because the whole point is reading
+            one moment in both at once. */}
+        {at && (
+          <g>
+            <line
+              x1={sx(at.t)}
+              x2={sx(at.t)}
+              y1={tempTop}
+              y2={height}
+              stroke={INK.text}
+              strokeWidth="1"
+              strokeDasharray="3 3"
+              opacity="0.6"
+            />
+            <circle cx={sx(at.t)} cy={syT(at.temp_c)} r="4" fill={SERIES.current} stroke={INK.surface} strokeWidth="2" />
+            <circle cx={sx(at.t)} cy={syA(at.current_a)} r="4" fill={SERIES.thrust} stroke={INK.surface} strokeWidth="2" />
+          </g>
+        )}
+      </svg>
+
+      <figcaption>
+        {at ? (
+          <>
+            <b>{atPhase?.label ?? "In flight"}</b> at {Math.round(at.t)} s —{" "}
+            {at.temp_c.toFixed(1)} °C of a {limit_c} °C limit, drawing{" "}
+            {at.current_a.toFixed(1)} A of {peak_a} A.
+          </>
+        ) : (
+          <>
+            Peak {Math.round(flight.peak_c)} °C and {flight.peak_current_a.toFixed(1)} A across{" "}
+            {Math.round(seconds)} seconds. Hover or use the arrow keys to read a moment.
+          </>
+        )}
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ------------------------------------------------------------------------ *
+ * What the aircraft is allowed to weigh, and which ceiling it hits first.
+ *
+ * One axis, in grams, with two markers on it. Not a chart of a series — a
+ * number line with the answer marked, which is the honest form for two
+ * scalars and a span.
+ * ------------------------------------------------------------------------ */
+
+export function PayloadBar({ ceiling, width = 640 }) {
+  const { design_g, thermal_g, thrust_g, binds } = ceiling;
+  if (thermal_g == null || thrust_g == null) return null;
+
+  const height = 78;
+  const top = 26;
+  const barH = 16;
+  const max = Math.max(thermal_g, thrust_g) * 1.07;
+  const plotW = width - PAD.left - PAD.right;
+  const sx = (g) => PAD.left + (g / max) * plotW;
+
+  const first = Math.min(thermal_g, thrust_g);
+  const marks = [
+    { g: thermal_g, label: "heat", color: SERIES.current },
+    { g: thrust_g, label: "thrust", color: SERIES.thrust },
+  ].sort((a, b) => a.g - b.g);
+
+  return (
+    <figure className="ab-figure">
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="ab-svg"
+        role="img"
+        aria-label={
+          `All-up weight. The aircraft is designed at ${Math.round(design_g)} g. Heat limits it to ` +
+          `${Math.round(thermal_g)} g and available thrust to ${Math.round(thrust_g)} g, so ` +
+          `${binds} is what binds.`
+        }
+      >
+        {/* Usable weight, then the span between the two ceilings. */}
+        <rect x={sx(0)} y={top} width={sx(first) - sx(0)} height={barH} rx="4" fill={INK.text} fillOpacity="0.14" />
+        <rect x={sx(0)} y={top} width={sx(design_g) - sx(0)} height={barH} rx="4" fill={INK.text} fillOpacity="0.3" />
+        <rect
+          x={sx(first)}
+          y={top}
+          width={sx(Math.max(thermal_g, thrust_g)) - sx(first)}
+          height={barH}
+          fill={STATUS.critical}
+          fillOpacity="0.14"
+        />
+
+        <line x1={sx(design_g)} x2={sx(design_g)} y1={top - 8} y2={top + barH + 8} stroke={INK.text} strokeWidth="2" />
+        <text x={sx(design_g)} y={top - 13} textAnchor="middle" className="ab-tick" fill={INK.secondary}>
+          {`${Math.round(design_g)} g as built`}
+        </text>
+
+        {marks.map((m, i) => {
+          const text = `${m.label} ${Math.round(m.g)} g`;
+          // Both ceilings sit near the right-hand end by construction, so a
+          // centred label runs off the edge. Nudged back inside rather than
+          // clipped, which is why the tick keeps its own exact position.
+          const half = (text.length * 6.3) / 2;
+          const x = Math.min(Math.max(sx(m.g), PAD.left + half), width - PAD.right - half);
+          return (
+            <g key={m.label}>
+              <line x1={sx(m.g)} x2={sx(m.g)} y1={top - 4} y2={top + barH + 4} stroke={m.color} strokeWidth="2" />
+              <text
+                x={x}
+                y={i === 0 ? top + barH + 18 : top + barH + 32}
+                textAnchor="middle"
+                className="ab-tick"
+                fill={m.color}
+              >
+                {text}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <figcaption>
+        {`Flyable up to ${Math.round(first)} g, where ${binds} runs out. `}
+        {ceiling.spare_a != null
+          ? `At that weight the motors are still ${ceiling.spare_a.toFixed(1)} A short of their ` +
+            `rating, so nothing an ammeter could show would have warned you.`
+          : "The motors are not what stops it — the aircraft simply runs out of thrust."}
+      </figcaption>
+    </figure>
+  );
+}
+
+/* ------------------------------------------------------------------------ *
+ * The same two limits, read against a gear ratio instead of a throttle.
+ *
+ * Deliberately the same chart as the throttle crossover: same two colours,
+ * same dimensionless fractions of the same two published limits, same red
+ * line at 1.0, same shaded span between the crossings. The point of the
+ * repetition is that it is the same finding — only the axis belongs to a
+ * robot rather than an aircraft.
+ *
+ * The y axis stops at a little over 2. Both curves come in from the top,
+ * because at a small reduction this motor is not marginally over its limits
+ * but multiples over them, and a scale that showed the worst of it would
+ * squash the part that matters flat against the bottom. What the chart is
+ * for is where each curve crosses 1.0.
+ * ------------------------------------------------------------------------ */
+
+export function RatioChart({ rows, currentAt, thermalAt, gap, width = 640, height = 250 }) {
+  const [hover, setHover] = useState(null);
+  const ref = useRef(null);
+  const clipId = "ab-ratio-clip";
+
+  const from = rows[0].ratio;
+  const to = rows[rows.length - 1].ratio;
+  const maxY = 2.2;
+
+  const plotH = height - PAD.top;
+  const plotW = width - PAD.left - PAD.right;
+  const sx = (n) => PAD.left + ((n - from) / (to - from)) * plotW;
+  const sy = (v) => PAD.top + plotH - (v / maxY) * plotH;
+
+  const line = (pick) =>
+    rows
+      .filter((r) => pick(r) != null)
+      .map((r, i) => `${i ? "L" : "M"}${sx(r.ratio).toFixed(2)},${sy(pick(r)).toFixed(2)}`)
+      .join("");
+
+  const pick = useCallback(
+    (clientX) => {
+      const el = ref.current;
+      if (!el) return;
+      const box = el.getBoundingClientRect();
+      const t = (((clientX - box.left) / box.width) * width - PAD.left) / plotW;
+      const i = Math.round(t * (rows.length - 1));
+      setHover(Math.max(0, Math.min(rows.length - 1, i)));
+    },
+    [rows.length, width, plotW],
+  );
+
+  const onKey = (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    setHover((h) => {
+      const next = (h ?? 0) + (e.key === "ArrowRight" ? 1 : -1);
+      return Math.max(0, Math.min(rows.length - 1, next));
+    });
+  };
+
+  const at = hover != null ? rows[hover] : null;
+  const ticks4 = [4, 8, 12, 16, 20, 24, 28].filter((n) => n >= from && n <= to);
+
+  return (
+    <figure className="ab-figure">
+      <svg
+        ref={ref}
+        viewBox={`0 0 ${width} ${height + AXIS_BAND}`}
+        className="ab-svg"
+        role="img"
+        aria-label={
+          `How much of each limit a held joint uses, against gear ratio. The current rating is ` +
+          `cleared at ${currentAt.toFixed(1)} to 1, but the thermal limit not until ` +
+          `${thermalAt.toFixed(1)} to 1, so between those two ratios the joint sits inside its ` +
+          `published current and still overheats.`
+        }
+        tabIndex={0}
+        onKeyDown={onKey}
+        onMouseMove={(e) => pick(e.clientX)}
+        onMouseLeave={() => setHover(null)}
+        onTouchStart={(e) => pick(e.touches[0].clientX)}
+        onTouchMove={(e) => pick(e.touches[0].clientX)}
+      >
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={PAD.left} y={PAD.top} width={plotW} height={plotH} />
+          </clipPath>
+        </defs>
+
+        <text x={0} y={PAD.top - 3} className="ab-panel-label" fill={INK.secondary}>
+          Share of each limit used <tspan fill={INK.muted}>(1.0 = at the limit)</tspan>
+        </text>
+
+        {[0, 0.5, 1, 1.5, 2].map((t) => (
+          <g key={t}>
+            <line x1={PAD.left} x2={width - PAD.right} y1={sy(t)} y2={sy(t)} stroke={INK.grid} strokeWidth="1" />
+            <text x={PAD.left - 8} y={sy(t) + 3.5} textAnchor="end" className="ab-tick" fill={INK.muted}>
+              {t.toFixed(1)}
+            </text>
+          </g>
+        ))}
+
+        {/* The gearbox the ammeter never asks for. */}
+        {gap && (
+          <g>
+            <rect
+              x={sx(gap.from)}
+              y={PAD.top}
+              width={sx(gap.to) - sx(gap.from)}
+              height={plotH}
+              fill="rgba(217, 89, 38, 0.11)"
+            />
+            {[gap.from, gap.to].map((n) => (
+              <line
+                key={n}
+                x1={sx(n)}
+                x2={sx(n)}
+                y1={PAD.top}
+                y2={PAD.top + plotH}
+                stroke={SERIES.current}
+                strokeWidth="1"
+                strokeDasharray="3 3"
+                opacity="0.75"
+              />
+            ))}
+            <text
+              x={(sx(gap.from) + sx(gap.to)) / 2}
+              y={PAD.top + plotH - 30}
+              textAnchor="middle"
+              className="ab-band"
+              fill={INK.text}
+            >
+              amps say fine
+            </text>
+            <text
+              x={(sx(gap.from) + sx(gap.to)) / 2}
+              y={PAD.top + plotH - 14}
+              textAnchor="middle"
+              className="ab-band"
+              fill={INK.secondary}
+            >
+              heat says no
+            </text>
+          </g>
+        )}
+
+        {/* 1.0 is failure. An annotation, not a series. */}
+        <line
+          x1={PAD.left}
+          x2={width - PAD.right}
+          y1={sy(1)}
+          y2={sy(1)}
+          stroke={STATUS.critical}
+          strokeWidth="2"
+        />
+        <text x={width - PAD.right} y={sy(1) - 5} textAnchor="end" className="ab-ref" fill={STATUS.critical}>
+          at the limit
+        </text>
+
+        <g clipPath={`url(#${clipId})`}>
+          <path d={line((r) => r.thermal_frac)} fill="none" stroke={SERIES.current} strokeWidth="2" />
+          <path d={line((r) => r.current_frac)} fill="none" stroke={SERIES.thrust} strokeWidth="2" />
+        </g>
+
+        {/* Direct labels where each curve settles, so the legend is a
+            courtesy rather than the only way to read it. */}
+        <text x={width - PAD.right - 4} y={sy(rows[rows.length - 1].thermal_frac) - 7} textAnchor="end" className="ab-callout" fill={SERIES.current}>
+          heat
+        </text>
+        <text x={width - PAD.right - 4} y={sy(rows[rows.length - 1].current_frac) + 14} textAnchor="end" className="ab-callout" fill={SERIES.thrust}>
+          current
+        </text>
+
+        <line x1={PAD.left} x2={width - PAD.right} y1={height} y2={height} stroke={INK.axis} strokeWidth="1" />
+        {ticks4.map((n) => (
+          <text key={n} x={sx(n)} y={height + 15} textAnchor="middle" className="ab-tick" fill={INK.muted}>
+            {`${n}:1`}
+          </text>
+        ))}
+        <text x={PAD.left + plotW / 2} y={height + 31} textAnchor="middle" className="ab-axis-title" fill={INK.secondary}>
+          Gear reduction
+        </text>
+
+        {at && (
+          <g>
+            <line x1={sx(at.ratio)} x2={sx(at.ratio)} y1={PAD.top} y2={PAD.top + plotH} stroke={INK.text} strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
+            {at.thermal_frac <= maxY && (
+              <circle cx={sx(at.ratio)} cy={sy(at.thermal_frac)} r="4" fill={SERIES.current} stroke={INK.surface} strokeWidth="2" />
+            )}
+            {at.current_frac != null && at.current_frac <= maxY && (
+              <circle cx={sx(at.ratio)} cy={sy(at.current_frac)} r="4" fill={SERIES.thrust} stroke={INK.surface} strokeWidth="2" />
+            )}
+          </g>
+        )}
+      </svg>
+
+      <figcaption>
+        {at ? (
+          <>
+            <b>{at.ratio.toFixed(1)}:1</b> — {at.current_a.toFixed(1)} A, {Math.round(at.heat_w)} W of
+            heat, settling at {Math.round(at.steady_c)} °C.{" "}
+            {at.sustainable ? "Holds indefinitely." : `Holds ${at.seconds_cooled.toFixed(0)} s.`}
+          </>
+        ) : (
+          <>
+            Current clears its rating at <b>{currentAt.toFixed(1)}:1</b>, heat not until{" "}
+            <b>{thermalAt.toFixed(1)}:1</b>. Hover or use the arrow keys to read a ratio.
+          </>
+        )}
+      </figcaption>
+    </figure>
+  );
+}
