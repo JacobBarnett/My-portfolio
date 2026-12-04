@@ -189,9 +189,8 @@
     <p class="summary">
       Full Stack Software Engineer who builds physics simulation and checks it against real
       measurements rather than trusting it. Currently under contract on a live production Ruby on
-      Rails application. Independent work includes a Rust/WebAssembly physics engine running in the
-      browser, and a BLDC motor model built from Atlas Motion's published specifications and
-      validated against Atlas's own test data. BloomTech Full Stack Certification.
+      Rails application; independent work includes a Rust/WebAssembly physics engine running in
+      the browser.
     </p>
 
     <h3>Projects</h3>
@@ -203,17 +202,22 @@
         <li>First-order BLDC model built from the three constants Atlas publishes, with
           <b class="k">nothing fitted to their test data</b>, then pointed at the one run they have
           published: two independent routes to terminal voltage agree to <b class="k">3.4%</b>, a
-          figure of merit of 0.604 derived rather than assumed, and the residual identified as
-          <b class="k">winding temperature rise</b> &mdash; the one term a first-order model omits,
-          matching the edge-of-power-band divergence Atlas documents</li>
+          <b class="k">figure of merit of 0.604</b> derived rather than assumed, and the residual is
+          winding temperature rise &mdash; the one term a first-order model omits, matching the
+          edge-of-power-band divergence Atlas documents</li>
         <li>Added the thermal model the catalogue omits: asked for 900&nbsp;g of thrust a 2206.5
-          draws <b class="k">18.3&nbsp;A against a 23&nbsp;A rating</b> and still reaches the
-          150&deg;C magnet limit in 49&ndash;73 seconds, so above ~70% throttle the binding limit is
-          heat and not current</li>
-        <li>Generated the motor in WebGL from the published dimension table &mdash; 14 poles, 12
-          slots, bearings resolved from their designation, <b class="k">no model file</b> &mdash;
-          clickable into nine assemblies. Ranked design search, <b class="k">159 tests written
-          test-first</b></li>
+          draws <b class="k">18.3&nbsp;A of a 23&nbsp;A rating</b> and still reaches the 150&deg;C
+          magnet limit in 49&ndash;73 seconds, so above ~70% throttle <b class="k">heat binds before
+          current</b></li>
+        <li>Same two limits at zero speed, where a robot joint has no back EMF and no
+          mechanical output, so <b class="k">every watt in is heat</b> and gearing cuts current as
+          1/N but heat as 1/N&sup2;: a quadruped knee geared off the published current rating lands
+          at 6.4:1, reads <b class="k">exactly 49.0&nbsp;A of a 49&nbsp;A rating</b>, and cooks the
+          magnets in 46 seconds. Holding it indefinitely needs 16.5:1</li>
+        <li>Motor generated in WebGL from the published dimension table, <b class="k">no model
+          file</b>, clickable into nine assemblies. <b class="k">159 tests written test-first</b>,
+          every headline number independently re-derived in closed form so a broken solver cannot
+          confirm itself</li>
       </ul>
     </div>
 
@@ -222,9 +226,9 @@
       <div class="meta">jacobbarnett.dev/mining | React, Rust, WebAssembly, Three.js, NASA JPL API</div>
       <ul class="b">
         <li>Rust physics engine implementing the Tsiolkovsky rocket equation and Hohmann transfer
-          delta-V, compiled to WebAssembly and executed entirely in browser with no backend</li>
-        <li>Reports a value as unpublished rather than estimating it, and a mission as impossible
-          rather than returning a plausible number</li>
+          delta-V, compiled to WebAssembly and run in the browser with no backend. Reports a value
+          as <b class="k">unpublished rather than estimating it</b>, and a mission as impossible
+          rather than returning a plausible one</li>
       </ul>
     </div>
 
@@ -233,11 +237,9 @@
       <div class="meta">jacobbarnett.dev/tesla | React, Three.js, Spotify OAuth 2.0</div>
       <ul class="b">
         <li>Model 3, Model Y and Cybertruck generated procedurally in Three.js <b class="k">from
-          published manufacturer dimensions</b>, surfaced by lofting a plan view, a profile and a
-          section rather than extruding a silhouette</li>
-        <li>72 tests assert the geometry matches those figures: height, wheelbase, track, and that
-          every wheel sits inside its arch</li>
-        <li>Full OAuth 2.0 Spotify integration (PKCE flow, live playback)</li>
+          published manufacturer dimensions</b>, lofted from a plan view, a profile and a section
+          rather than extruded from a silhouette. <b class="k">72 tests</b> assert the geometry
+          matches those figures, down to every wheel sitting inside its arch</li>
       </ul>
     </div>
 
@@ -249,15 +251,14 @@
       <div class="t">Contract Software Engineer | <em>TheTAGNetwork (digital business card platform, rebranding to DiDX)</em></div>
       <div class="meta">2026 &ndash; Present</div>
       <ul class="b">
-        <li>Maintain and extend a live, production Ruby on Rails application serving real users,
-          working alongside the founding team through an active rebrand</li>
-        <li>Built an isolated local development environment (custom Docker setup, sandboxed
-          credentials, push-protected git remote) to study and modify the legacy codebase with zero
-          risk to production</li>
-        <li>Audited the codebase and surfaced critical findings, including hardcoded credentials and
-          stale dependencies, for remediation with the client</li>
-        <li>Leading a parallel rebuild of the frontend in React. Stack: Ruby on Rails, React,
-          PostgreSQL, Redis, Sidekiq, Devise, Grape API, Docker</li>
+        <li>Maintain and extend a live production Ruby on Rails application serving real users,
+          alongside the founding team through an active rebrand</li>
+        <li>Built an isolated local environment (Docker, sandboxed credentials, push-protected
+          remote) to study and modify the legacy codebase with zero risk to production</li>
+        <li>Audited the codebase and surfaced critical findings, including hardcoded credentials
+          and stale dependencies</li>
+        <li>Leading a parallel rebuild of the frontend in React. Stack: Rails, React,
+          PostgreSQL, Redis, Sidekiq, Grape API, Docker</li>
       </ul>
     </div>
 
@@ -265,8 +266,8 @@
       <div class="t">Roofing Installer and Manager | <em>Barnett Roofing, Yorba Linda, CA</em></div>
       <div class="meta">March 2022 &ndash; December 2025</div>
       <ul class="b">
-        <li>Managed client communications, timelines and scheduling while self-studying software
-          engineering outside of work hours</li>
+        <li>Managed client communications and scheduling while self-studying software
+          engineering</li>
       </ul>
     </div>
 
