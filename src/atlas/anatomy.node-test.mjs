@@ -11,6 +11,9 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
 import { bearingSpec, geometryOf, partSpecs } from "./anatomy.mjs";
 import { MOTORS, motorById } from "./catalog.mjs";
 
@@ -150,4 +153,26 @@ test("the 4112's disputed shaft dimension is carried onto its card", () => {
   const shaft = partSpecs(motor).find((p) => p.key === "shaft");
   assert.match(shaft.body, /3\.95 mm/);
   assert.match(shaft.source, /disagreement/);
+});
+
+// The write-up quotes a test count in two places and it has drifted once
+// already. Counting is cheap; being caught out by a reader who ran the
+// suite is not.
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+test("the test count quoted in the write-up is the count that actually runs", () => {
+  const actual = readdirSync(HERE)
+    .filter((f) => f.endsWith(".node-test.mjs"))
+    .reduce(
+      (n, f) => n + (readFileSync(path.join(HERE, f), "utf8").match(/^test\(/gm) ?? []).length,
+      0,
+    );
+
+  const page = readFileSync(path.join(HERE, "..", "AtlasBench.jsx"), "utf8");
+  const quoted = Number(/const TEST_COUNT = (\d+);/.exec(page)[1]);
+  assert.equal(quoted, actual, `AtlasBench.jsx says ${quoted}, the suite runs ${actual}`);
+
+  const readme = readFileSync(path.join(HERE, "README.md"), "utf8");
+  const inReadme = Number(/npm run test:atlas\s+# (\d+) tests/.exec(readme)[1]);
+  assert.equal(inReadme, actual, `README says ${inReadme}, the suite runs ${actual}`);
 });

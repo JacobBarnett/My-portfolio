@@ -108,8 +108,8 @@ export function partSpecs(motor) {
       line: `Ø${motor.diameter_mm} × ${motor.height_mm} mm · ${mm(g.wall)} mm wall`,
       body:
         "The can is the rotor. On an outrunner the magnets ride inside the shell and the " +
-        "windings stand still, so the whole outside turns. Drawn translucent because a solid " +
-        "can hides the eight parts that matter.",
+        "windings stand still, so the whole outside turns with the prop. Drawn translucent, " +
+        "because a solid can hides the eight parts worth looking at.",
       source: "diameter and height published, wall thickness derived",
     },
     {
@@ -118,9 +118,9 @@ export function partSpecs(motor) {
       line: `${motor.poles} × ${motor.magnet_grade} · ${mm(g.magT)} mm · ${motor.magnet_max_c}°C max`,
       body:
         `SH is the high-temperature grade. ${motor.magnet_max_c}°C is where the run on this ` +
-        `page stops, and it is ${motor.winding_max_c - motor.magnet_max_c}°C below the winding ` +
-        "limit: a cooked winding announces itself, a part-demagnetised rotor just flies home at a " +
-        "quietly lower Kv.",
+        `page stops, which is ${motor.winding_max_c - motor.magnet_max_c}°C before the winding ` +
+        "limit. The magnets failing first is the quieter of the two failures, and the reason " +
+        "this page treats them as the binding constraint.",
       source: "count, grade and limit published, thickness derived",
     },
     {
@@ -128,9 +128,9 @@ export function partSpecs(motor) {
       label: "Back iron",
       line: `${mm(g.ironT)} mm ring · Ø${mm(g.magOut * 2)} mm bore`,
       body:
-        "Closes the magnetic circuit behind the magnets, so the flux crosses the gap twice " +
-        "instead of leaking into the airframe. Some bells are steel and do this themselves; " +
-        "this is drawn as a separate ring because that is the more common build.",
+        "Closes the magnetic circuit behind the magnets so the flux crosses the gap twice " +
+        "instead of leaking into the airframe. Some bells are steel and do this job themselves. " +
+        "Drawn as a separate ring here because that's the more common build, and it's a guess.",
       source: "not published — entirely derived",
     },
     {
@@ -143,12 +143,12 @@ export function partSpecs(motor) {
           : ` · ${motor.shaft_length_mm} mm exposed`) +
         (motor.shaft_thread ? ` · ${motor.shaft_thread}` : ""),
       body:
-        "Pressed into the bell top, so it turns with the can. The thread at the end is the " +
-        "propeller mount, and the clip at the bottom is what stops the rotor walking off the " +
+        "Pressed into the bell top, so it turns with the can. The thread on the end is the " +
+        "propeller mount and the clip at the bottom is what stops the rotor walking off the " +
         "bearings under thrust." +
         (motor.shaft_length_mm == null
           ? " Atlas publishes no exposed length for this frame, so the one drawn is a " +
-            "proportion of the body and is not a figure to measure off the screen."
+            "proportion of the body and isn't a figure to measure off the screen."
           : "") +
         (motor.shaft_note ? ` ${motor.shaft_note}` : ""),
       source: [
@@ -164,9 +164,10 @@ export function partSpecs(motor) {
       body:
         b.published
           ? `An ${b.designation} is a ${b.bore} mm bore, ${b.od} mm outside, ` +
-            `${b.width} mm wide shielded ball bearing. Atlas publishes the designation, which is ` +
-            "better than publishing the dimensions: the numbers follow from a standard rather " +
-            "than from my reading of a drawing."
+            `${b.width} mm wide shielded ball bearing. Publishing the designation is more useful ` +
+            "than publishing the dimensions would have been, because the numbers then come from " +
+            "a standard instead of from my reading of a drawing. The -2Z is why there are no " +
+            "balls to see: it means shielded."
           : "Atlas does not publish a designation for this frame, so these are scaled off the " +
             "shaft diameter and should not be trusted.",
       source: b.published ? "designation published, dimensions from the standard" : "derived",
@@ -177,10 +178,10 @@ export function partSpecs(motor) {
       line: `Ø${motor.stator_diameter_mm} × ${motor.stator_stack_mm} mm · ${motor.slots} slots · ${mm(g.gap)} mm gap`,
       body:
         `${motor.slots} slots against ${motor.poles} poles. Laminated to break up eddy currents, ` +
-        "and the stack height is most of what sets how much torque this frame can make. The air " +
-        `gap is what is left of the ${mm(g.clearance)} mm between the published stator and bell ` +
-        "diameters once the wall, back iron and magnet are taken out, so it is a consequence of " +
-        "my split, not a published figure.",
+        "and the stack height is most of what decides how much torque this frame can make. The " +
+        `air gap is whatever is left of the ${mm(g.clearance)} mm between your stator and bell ` +
+        "diameters once the wall, back iron and magnet are taken out of it. That makes it a " +
+        "consequence of how I split those, so treat it as mine rather than yours.",
       source: "diameters, stack and slot count published, gap derived",
     },
     {
@@ -188,9 +189,9 @@ export function partSpecs(motor) {
       label: "Windings",
       line: `${motor.slots} coils · class ${motor.insulation_class} · ${motor.winding_max_c}°C max`,
       body:
-        "Every watt of copper loss in the model — I²Rm, the term that dominates at high " +
-        "throttle — lands here, which is why these are the parts that glow. Turn count and wire " +
-        "gauge are not published; Atlas publishes the result instead, as a winding resistance.",
+        "Every watt of copper loss in the model lands here. I²Rm is the term that runs away at " +
+        "high throttle, so these are the parts that glow. Turn count and wire gauge are not " +
+        "published, which is fine: you publish the thing they add up to, as a resistance.",
       source: "slot count, insulation class and limit published, winding derived",
     },
     {
@@ -200,9 +201,9 @@ export function partSpecs(motor) {
         `${motor.mount_spacing_mm} mm square · ${motor.mount_thread} · ` +
         `${motor.base_height_mm} mm thick`,
       body:
-        "The only part of the motor the airframe touches. Four holes on a published square is " +
-        "what makes a motor a drop-in rather than a redesign, and it is the one dimension on " +
-        "this list a customer checks first.",
+        "The only part of the motor the airframe actually touches, and the one dimension on " +
+        "this list a customer checks first. Four holes on a published square is the difference " +
+        "between a drop-in and a redesign.",
       source: "published",
     },
     {
@@ -210,9 +211,9 @@ export function partSpecs(motor) {
       label: "Phase leads",
       line: "3 phases · gauge not published",
       body:
-        `Three wires out of ${motor.slots} coils: the slots are wound in three groups and ` +
-        "terminated wye or delta. Length, gauge and termination are all unpublished, so this is " +
-        "the one part here drawn purely from convention.",
+        `Three wires out of ${motor.slots} coils, because the slots are wound in three groups ` +
+        "and terminated wye or delta. Length, gauge and termination are all unpublished, so this " +
+        "is the one part on the list drawn purely from convention.",
       source: "not published — entirely derived",
     },
   ];
