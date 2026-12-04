@@ -122,7 +122,7 @@ function laminationShape(g, slots) {
  * assemblies with the materials each one owns so a part can be lit on hover
  * without touching its neighbours.
  */
-function buildMotor(m) {
+export function buildMotor(m) {
   const g = geometryOf(m);
   const group = new THREE.Group();
   const spun = new THREE.Group(); // bell, magnets, back iron, shaft: the rotor
@@ -479,6 +479,44 @@ function buildMotor(m) {
   };
 }
 
+/**
+ * Metal with nothing to reflect reads as flat paint, so the studio does most
+ * of the work here exactly as it does on the cars.
+ */
+export function studio(renderer) {
+  const el = document.createElement("canvas");
+  el.width = 256;
+  el.height = 128;
+  const g2 = el.getContext("2d");
+  if (!g2) return null;
+  const grad = g2.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0, "#5a6470");
+  grad.addColorStop(0.3, "#2a313a");
+  grad.addColorStop(0.36, "#7e8b9c");
+  grad.addColorStop(0.45, "#1c2128");
+  grad.addColorStop(1, "#0a0c0e");
+  g2.fillStyle = grad;
+  g2.fillRect(0, 0, 256, 128);
+  const tex = new THREE.CanvasTexture(el);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  const pm = new THREE.PMREMGenerator(renderer);
+  const out = pm.fromEquirectangular(tex).texture;
+  pm.dispose();
+  tex.dispose();
+  return out;
+}
+
+/** Key, rim and fill, shared so two scenes cannot drift apart. */
+export function light(scene) {
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const key = new THREE.DirectionalLight(0xfff4e6, 1.5);
+  key.position.set(40, 60, 45);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0x9fc4ff, 1.1);
+  rim.position.set(-50, 20, -40);
+  scene.add(rim);
+}
+
 /** Hover labels, keyed the same as the part specs. */
 const LABELS = {
   bell: "Bell",
@@ -533,39 +571,9 @@ export default function Motor3D({
     dom.style.touchAction = "pan-y";
     mount.appendChild(dom);
 
-    // Metal with nothing to reflect reads as flat paint, so the studio does
-    // most of the work here exactly as it does on the cars.
-    const env = (() => {
-      const el = document.createElement("canvas");
-      el.width = 256;
-      el.height = 128;
-      const g2 = el.getContext("2d");
-      if (!g2) return null;
-      const grad = g2.createLinearGradient(0, 0, 0, 128);
-      grad.addColorStop(0, "#5a6470");
-      grad.addColorStop(0.3, "#2a313a");
-      grad.addColorStop(0.36, "#7e8b9c");
-      grad.addColorStop(0.45, "#1c2128");
-      grad.addColorStop(1, "#0a0c0e");
-      g2.fillStyle = grad;
-      g2.fillRect(0, 0, 256, 128);
-      const tex = new THREE.CanvasTexture(el);
-      tex.mapping = THREE.EquirectangularReflectionMapping;
-      const pm = new THREE.PMREMGenerator(renderer);
-      const out = pm.fromEquirectangular(tex).texture;
-      pm.dispose();
-      tex.dispose();
-      return out;
-    })();
+    const env = studio(renderer);
     scene.environment = env;
-
-    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-    const key = new THREE.DirectionalLight(0xfff4e6, 1.5);
-    key.position.set(40, 60, 45);
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0x9fc4ff, 1.1);
-    rim.position.set(-50, 20, -40);
-    scene.add(rim);
+    light(scene);
 
     const built = buildMotor(motor);
     // Sit it about its own middle so it turns on the spot.

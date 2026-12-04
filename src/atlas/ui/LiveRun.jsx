@@ -1,16 +1,17 @@
 // Run the motor until it fails.
 //
 // Everything else on this page is a number in a table. This is the same
-// physics with a motor attached to it: push the throttle, watch the bell spin
-// up, watch the windings go from copper to orange, and watch the clock stop
-// when the magnets reach the temperature Atlas publishes.
+// physics with a motor attached: push the throttle, watch the bell spin up,
+// watch the windings go copper to orange, watch the clock stop when the
+// magnets reach the temperature Atlas publishes.
 //
-// Nothing here is animation. The speed is what the solver found for this
-// motor and propeller at this voltage; the temperature is the thermal ODE
-// stepped frame by frame; the stop is the published 150 C magnet limit. The
-// two honest distortions are both labelled on screen: the bell is slowed so
-// it reads as a motor rather than a strobe, and the clock can be run faster
-// than real time so a forty second failure does not take forty seconds.
+// None of the motion is animation. The speed is what the solver found for
+// this motor and propeller at this voltage, the temperature is the thermal
+// ODE stepped frame by frame, and the stop is the published 150 C magnet
+// limit. Two things are scaled and both are labelled on screen: the bell is
+// slowed so it reads as a motor rather than a strobe, and the clock can run
+// faster than real time so a forty second failure does not cost forty
+// seconds of someone's attention.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motorById, variant } from "../catalog.mjs";
@@ -209,16 +210,17 @@ export default function LiveRun() {
         </div>
 
         <p className="ab-run-note">
-          The motor itself is generated from Atlas's dimension table &mdash; {entry.diameter_mm} mm
-          across, {entry.height_mm} mm tall, a {entry.stator_diameter_mm} mm stator in
-          a {entry.stator_stack_mm} mm stack, {entry.slots} slots against {entry.poles} poles, on
-          the bearings they name. Change the catalogue entry and the geometry changes with it.
+          The motor is generated from your dimension table. {entry.diameter_mm} mm across,{" "}
+          {entry.height_mm} mm tall, a {entry.stator_diameter_mm} mm stator in a{" "}
+          {entry.stator_stack_mm} mm stack, {entry.slots} slots against {entry.poles} poles, on the
+          bearings you name. There&rsquo;s no model file anywhere in this project. Edit the
+          catalogue entry and the geometry edits itself.
         </p>
         <p className="ab-run-note">
-          Speed and heat are the model's, not an animation: the bell turns at the RPM the solver
-          found and the windings follow the thermal ODE. Two things are scaled so this is watchable
-          and both are stated &mdash; the bell is slowed {SPIN_DIVISOR}&times;, and the clock runs at{" "}
-          {speed}&times; real time.
+          The speed and the heat are the model&rsquo;s too. The bell turns at the RPM the solver
+          found and the windings follow the thermal ODE. Two things are scaled to make this
+          watchable and I&rsquo;d rather tell you than have you work it out: the bell is
+          slowed {SPIN_DIVISOR}&times;, and the clock is running at {speed}&times; real time.
         </p>
       </div>
 
@@ -258,7 +260,7 @@ export default function LiveRun() {
             </>
           ) : (
             <p className="ab-m3d-body">
-              Nine assemblies, every dimension off Atlas's own spec page. Pick one and the motor
+              Nine assemblies, every dimension off your own spec page. Pick one and the motor
               comes apart around it.
             </p>
           )}
