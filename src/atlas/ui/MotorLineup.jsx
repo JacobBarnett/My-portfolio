@@ -16,11 +16,40 @@
 // is faster than 450 Kv, which is the other thing a row of still pictures
 // cannot show you.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { MOTORS } from "../catalog.mjs";
 import { noLoadSpeed, packVoltage } from "../motor.mjs";
+import { peakCurrentSoak } from "../thermal.mjs";
+import { ironbow, ironbowGradient, thermalScale } from "../thermography.mjs";
 import { buildMotor, light, studio, SPIN_DIVISOR } from "./Motor3D.jsx";
+
+/** Ambient, and how far into the hold the thermal view reports. */
+export const LINEUP_AMBIENT_C = 25;
+export const LINEUP_SOAK_S = 20;
+
+/**
+ * Each frame holding its own published peak current.
+ *
+ * One condition for all three, and it is each motor's own number, so the
+ * comparison is fair without being arbitrary. The scale is shared for the
+ * same reason the camera is: three motors coloured on three scales would
+ * look comparable and not be.
+ */
+export function lineupThermal() {
+  return MOTORS.map((m) => {
+    const spec = m.variants.find((v) => v.rm_ohm != null) ?? null;
+    return {
+      id: m.id,
+      ...peakCurrentSoak({
+        motor: m,
+        spec,
+        ambient_c: LINEUP_AMBIENT_C,
+        seconds: LINEUP_SOAK_S,
+      }),
+    };
+  });
+}
 
 /** Gap between motors, as a fraction of the widest one. */
 const GAP = 0.52;
@@ -49,6 +78,10 @@ export function lineupSpecs() {
 export default function MotorLineup() {
   const mountRef = useRef(null);
   const labelRef = useRef(null);
+  const [thermal, setThermal] = useState(false);
+  const bar = useMemo(() => ironbowGradient(24, "to right"), []);
+  const live = useRef({ thermal });
+  live.current.thermal = thermal;
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -66,10 +99,26 @@ export default function MotorLineup() {
 
     const env = studio(renderer);
     scene.environment = env;
-    light(scene);
+    const lights = light(scene);
+    const lightLevels = lights.map((l) => l.intensity);
 
     const specs = lineupSpecs();
     const built = specs.map((s) => buildMotor(MOTORS.find((m) => m.id === s.id)));
+
+    // One scale for the row. Every Atlas frame carries the same 150 C magnet
+    // and 180 C winding limits, so a shared scale is exact rather than a
+    // compromise, and it is what makes the three colours mean the same thing.
+    const soaks = lineupThermal();
+    const scale = thermalScale(MOTORS[0], LINEUP_AMBIENT_C);
+    const thermalBg = new THREE.Color().setRGB(
+      ironbow(0).r, ironbow(0).g, ironbow(0).b, THREE.SRGBColorSpace,
+    );
+    const frameColor = specs.map((sp) => {
+      const hit = soaks.find((x) => x.id === sp.id);
+      if (!hit?.modelled) return null; // unmodelled stays unpainted
+      const c = ironbow(scale.at(hit.temp_c));
+      return new THREE.Color().setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
+    });
 
     // Lay them out left to right on a shared baseline, spaced by their own
     // radii so the gap between any two is the same.
@@ -160,9 +209,15 @@ export default function MotorLineup() {
     const tags = specs.map((s) => {
       const el = document.createElement("div");
       el.className = "ab-lineup-tag";
-      el.innerHTML =
+      const hit = soaks.find((x) => x.id === s.id);
+      el.dataset.cold =
         `<b>${s.id}</b><span>Ø${s.diameter_mm} mm · ${s.mass_g} g</span>` +
         `<span>${s.kv} Kv · ${s.cells}S</span>`;
+      el.dataset.hot = hit?.modelled
+        ? `<b>${s.id}</b><span>${Math.round(hit.temp_c)} °C at ${LINEUP_SOAK_S}s</span>` +
+          `<span>limit in ${hit.seconds_to_limit.toFixed(0)}s</span>`
+        : `<b>${s.id}</b><span>no published constants</span><span>not modelled</span>`;
+      el.innerHTML = el.dataset.cold;
       labels.appendChild(el);
       return el;
     });
@@ -191,6 +246,53 @@ export default function MotorLineup() {
         b.spun.rotation.y += ((specs[i].rpm / 60) * Math.PI * 2 * dt) / SPIN_DIVISOR;
       });
 
+      // The thermal view, on the same terms as the single motor: lights off
+      // and no tone curve, so a frame's colour is exactly its palette entry
+      // and the three can be compared against the bar beside them.
+      const th = live.current.thermal;
+      if (scene.environment !== (th ? null : env)) scene.environment = th ? null : env;
+      const wantTone = th ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+      if (renderer.toneMapping !== wantTone) renderer.toneMapping = wantTone;
+      if (th) {
+        if (!scene.background) scene.background = thermalBg;
+      } else if (scene.background) {
+        scene.background = null;
+      }
+      for (let i = 0; i < lights.length; i++) {
+        const want = th ? 0 : lightLevels[i];
+        if (lights[i].intensity !== want) lights[i].intensity = want;
+      }
+      built.forEach((b, i) => {
+        const paint = th ? frameColor[i] : null;
+        for (const part of b.parts) {
+          for (const material of part.mats) {
+            const cold = material.userData.cold;
+            if (paint) {
+              material.color.setHex(0x000000);
+              material.emissive.copy(paint);
+              material.emissiveIntensity = 1;
+              material.metalness = 0;
+              material.roughness = 1;
+              material.opacity = 1;
+            } else if (cold) {
+              material.color.setHex(cold.color);
+              material.emissive.setHex(0x000000);
+              material.emissiveIntensity = 0;
+              material.metalness = cold.metalness;
+              material.roughness = cold.roughness;
+              const ghost = material.userData.ghost;
+              if (ghost != null) material.opacity = ghost;
+            }
+            const clear = material.opacity < 0.995;
+            if (material.transparent !== clear) {
+              material.transparent = clear;
+              material.needsUpdate = true;
+            }
+            material.depthWrite = !clear;
+          }
+        }
+      });
+
       renderer.render(scene, camera);
 
       // Only the horizontal position is projected. The captions sit in a
@@ -198,6 +300,13 @@ export default function MotorLineup() {
       // without taking a slice out of the picture.
       const w = mount.clientWidth;
       built.forEach((b, i) => {
+        const want = th ? tags[i].dataset.hot : tags[i].dataset.cold;
+        if (tags[i].innerHTML !== want) {
+          tags[i].innerHTML = want;
+          // Once per toggle, not per frame: the hot caption is a different
+          // width and the clamp below would otherwise use a stale half.
+          halves[i] = tags[i].offsetWidth / 2;
+        }
         anchor.set(b.group.position.x, box.min.y, 0).project(camera);
         const px = ((anchor.x + 1) / 2) * w;
         // Clamped to the strip. On a phone the three captions are wider than
@@ -251,8 +360,45 @@ export default function MotorLineup() {
         }
       />
       <div ref={labelRef} className="ab-lineup-tags" aria-hidden="true" />
+
+      <div className="ab-lineup-controls">
+        <button
+          type="button"
+          className={`ab-run-thermal ${thermal ? "on" : ""}`}
+          aria-pressed={thermal}
+          onClick={() => setThermal((v) => !v)}
+        >
+          Thermal camera
+        </button>
+        {thermal && (
+          <div className="ab-lineup-scale" aria-hidden="true">
+            <span>{LINEUP_AMBIENT_C}</span>
+            <i style={{ background: bar }} />
+            <span>{MOTORS[0].winding_max_c}&deg;C</span>
+          </div>
+        )}
+      </div>
+
       <div className="ab-lineup-foot">
-        Three rows of the same dimension table, one camera, one scale.
+        {thermal ? (
+          <>
+            Every frame holding <b>its own published peak current</b>, from{" "}
+            {LINEUP_AMBIENT_C}&nbsp;&deg;C with no cooling, {LINEUP_SOAK_S}&nbsp;seconds in.
+            One scale across all three, because all three carry the same{" "}
+            {MOTORS[0].magnet_max_c}&nbsp;&deg;C magnet limit. Copper loss only, so the heat
+            is an underestimate and the times are generous. Each motor is one colour for the
+            same reason as everywhere else on this page: the model holds one temperature per
+            motor.{" "}
+            <b>
+              The 4112 is {MOTORS[2].mass_g - MOTORS[1].mass_g}&nbsp;g heavier than the 3115
+              and still runs out first
+            </b>
+            , because peak current scales faster than mass. That ordering is not something a
+            row of diameters can tell anybody.
+          </>
+        ) : (
+          "Three rows of the same dimension table, one camera, one scale."
+        )}
       </div>
     </div>
   );

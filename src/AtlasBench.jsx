@@ -30,6 +30,7 @@ import {
 } from "./atlas/mission.mjs";
 import { adiabaticRise, riseAt, thermalBudget, timeConstant } from "./atlas/thermal.mjs";
 import { KGF_N } from "./atlas/prop.mjs";
+import { ironbowCss, thermalScale } from "./atlas/thermography.mjs";
 import {
   LimitChart,
   MissionChart,
@@ -50,7 +51,7 @@ const pct0 = (v) => `${Math.round(v * 100)}%`;
 const int = (v) => Math.round(v).toLocaleString();
 
 /** A test in anatomy.node-test.mjs fails if this drifts from the real count. */
-const TEST_COUNT = 171;
+const TEST_COUNT = 174;
 
 /* How well a frame cools a motor, as the three decisions somebody actually
  * makes. The bench figure used everywhere else on this page is the first one,
@@ -146,6 +147,12 @@ export default function AtlasBench() {
   // because the interesting thing is not a continuum: it is that the three
   // mounting decisions land in two different regimes.
   const [cooling, setCooling] = useState(COOLING[0].hA);
+  // Thermal views, one per figure. Each paints only the parts its own model
+  // computes a temperature for: the four motors in the aircraft, and the
+  // motor inside the actuator. Nothing else on either drawing is entitled
+  // to a temperature colour, so nothing else gets one.
+  const [flightThermal, setFlightThermal] = useState(false);
+  const [jointThermal, setJointThermal] = useState(false);
 
   const flightArgs = useMemo(
     () => ({
@@ -185,6 +192,31 @@ export default function AtlasBench() {
   const joint = useMemo(() => ratioCrossover({ ...jointArgs, hA: JOINT_hA }), [jointArgs]);
   const gear = useMemo(() => planetary(jointArgs.motor), [jointArgs]);
   const jointCloses = useMemo(() => closingConductance(jointArgs), [jointArgs]);
+
+  // The aircraft's motors are all one temperature: four identical motors on
+  // a symmetric frame, so the model has one number for them and the drawing
+  // shows one colour.
+  const flightScale = useMemo(() => thermalScale(flightArgs.motor, 25), [flightArgs]);
+  const flightHeat = useMemo(
+    () => (flightThermal ? ironbowCss(flightScale.at(flight.peak_c)) : undefined),
+    [flightThermal, flightScale, flight.peak_c],
+  );
+
+  // The actuator is drawn at the ratio that holds indefinitely, so the
+  // temperature shown is that configuration's steady state and not the
+  // limit it would hit at a smaller ratio.
+  const jointScale = useMemo(() => thermalScale(jointArgs.motor, 25), [jointArgs]);
+  const jointRow = useMemo(
+    () =>
+      joint.rows.reduce((best, r) =>
+        Math.abs(r.ratio - joint.thermal_at) < Math.abs(best.ratio - joint.thermal_at) ? r : best,
+      ),
+    [joint],
+  );
+  const jointHeat = useMemo(
+    () => (jointThermal ? ironbowCss(jointScale.at(jointRow.steady_c)) : undefined),
+    [jointThermal, jointScale, jointRow],
+  );
   const peakThrottle = useMemo(
     () => Math.max(...flight.phases.filter((p) => p.flyable).map((p) => p.throttle)),
     [flight],
@@ -352,7 +384,28 @@ export default function AtlasBench() {
           integrated over time.
         </p>
 
+        <div className="ab-therm-bar-row">
+          <button
+            type="button"
+            className={`ab-run-thermal ${flightThermal ? "on" : ""}`}
+            aria-pressed={flightThermal}
+            onClick={() => setFlightThermal((v) => !v)}
+          >
+            Thermal camera
+          </button>
+          {flightThermal && (
+            <span className="ab-therm-caption">
+              All four motors at {Math.round(flight.peak_c)}&nbsp;&deg;C, their peak across
+              the flight, of a {flight.limit_c}&nbsp;&deg;C limit. One colour because four
+              identical motors on a symmetric frame are one number to this model. The frame,
+              the arms and the propellers stay in neutral ink: nothing here computes a
+              temperature for them, so nothing here may colour them.
+            </span>
+          )}
+        </div>
+
         <Airframe
+          heatColor={flightHeat}
           layout={layout}
           hoverG={(hoverThrust(AIRFRAME) / KGF_N) * 1000}
           motorName="Pathfinder 2206.5"
@@ -447,7 +500,28 @@ export default function AtlasBench() {
           </p>
         </Detail>
 
+        <div className="ab-therm-bar-row">
+          <button
+            type="button"
+            className={`ab-run-thermal ${jointThermal ? "on" : ""}`}
+            aria-pressed={jointThermal}
+            onClick={() => setJointThermal((v) => !v)}
+          >
+            Thermal camera
+          </button>
+          {jointThermal && (
+            <span className="ab-therm-caption">
+              The motor settling at {Math.round(jointRow.steady_c)}&nbsp;&deg;C, which is
+              where this gear ratio puts it for as long as you care to hold the leg. Geared
+              lower it reaches the {jointRow.limit_c}&nbsp;&deg;C limit instead. The gearbox,
+              the housing and the output carry no colour because{" "}
+              <code>joint.mjs</code> models the motor and nothing else.
+            </span>
+          )}
+        </div>
+
         <Actuator
+          heatColor={jointHeat}
           motor={jointArgs.motor}
           gear={gear}
           ratio={joint.thermal_at}

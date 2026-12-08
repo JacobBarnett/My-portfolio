@@ -139,3 +139,14 @@ test("every part named in the real ordering is a part the motor has", () => {
     assert.ok(keys.has(k), `${k} is not one of the motor's assemblies`);
   }
 });
+
+test("the gradient can be laid out in either direction from one function", () => {
+  // The vertical bar beside the single motor and the horizontal bar under
+  // the lineup have to be the same palette, or two views of one scale would
+  // disagree.
+  const up = ironbowGradient(8);
+  const right = ironbowGradient(8, "to right");
+  assert.ok(up.startsWith("linear-gradient(to top,"));
+  assert.ok(right.startsWith("linear-gradient(to right,"));
+  assert.equal(up.replace("to top", "DIR"), right.replace("to right", "DIR"));
+});

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { variant } from "./catalog.mjs";
+import { motorById, variant } from "./catalog.mjs";
 import {
   SPECIFIC_HEAT,
   adiabaticRise,
@@ -12,6 +12,7 @@ import {
   timeToRise,
   timeToRiseCooled,
   stepTemperature,
+  peakCurrentSoak,
 } from "./thermal.mjs";
 
 const near = (got, want, tol, what) =>
@@ -203,4 +204,41 @@ test("a step with no heat cools back toward ambient", () => {
   for (let t = 0; t < 600; t += 0.1) rise = stepTemperature(rise, 0, MASS_KG, 0.4, 0.1);
   assert.ok(rise < 1, `should have shed almost all of it, left ${rise}`);
   assert.ok(rise >= 0, "and never gone below ambient");
+});
+
+test("every frame at its own published peak current is not monotonic in size", () => {
+  // The reason the lineup is worth colouring at all. Peak current scales
+  // faster than mass across this catalogue, so the biggest motor is not the
+  // one with the most time. If this ever becomes monotonic the thermal
+  // lineup stops saying anything and should be reconsidered.
+  const soak = (id) => {
+    const m = motorById(id);
+    const spec = m.variants.find((v) => v.rm_ohm != null);
+    return peakCurrentSoak({ motor: m, spec, ambient_c: 25, seconds: 20 });
+  };
+  const small = soak("2206.5");
+  const mid = soak("3115");
+  const big = soak("4112");
+
+  for (const s of [small, mid, big]) {
+    assert.ok(s.modelled);
+    assert.ok(s.heat_w > 0);
+    assert.ok(s.assumes.length > 0, "no figure travels without its assumptions");
+  }
+  near(small.seconds_to_limit, 36.5, 1, "2206.5 time to the magnet limit");
+  near(mid.seconds_to_limit, 51.7, 1, "3115 time to the magnet limit");
+  near(big.seconds_to_limit, 42.2, 1, "4112 time to the magnet limit");
+
+  assert.ok(
+    big.seconds_to_limit < mid.seconds_to_limit,
+    "the 4112 is heavier than the 3115 and still runs out sooner; that is the finding",
+  );
+  assert.ok(small.seconds_to_limit < big.seconds_to_limit, "the smallest frame is the quickest");
+});
+
+test("a frame with no published constants is reported unmodellable, not guessed", () => {
+  const m = motorById("2206.5");
+  const out = peakCurrentSoak({ motor: m, spec: { peak_a: null, rm_ohm: null }, ambient_c: 25, seconds: 20 });
+  assert.equal(out.modelled, false);
+  assert.equal(out.temp_c, null);
 });

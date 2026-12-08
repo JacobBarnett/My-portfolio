@@ -204,3 +204,49 @@ export function thermalBudget({ motor, heat_w, ambient_c, hA = null, c = SPECIFI
       : [...ASSUMES, `Convection conductance of ${hA} W/K is an input, not a measurement.`],
   };
 }
+
+/**
+ * Every frame asked for the one thing its own datasheet promises.
+ *
+ * The lineup compares three motors by size, which tells a buyer nothing about
+ * which one survives being used. This puts them all on one condition that is
+ * fair because it is each motor's own published number: hold the peak current
+ * Atlas prints for it, from ambient, with no cooling.
+ *
+ * It needs nothing but the peak current, the winding resistance, the mass and
+ * the magnet limit, all four published. Only copper loss is counted, because
+ * iron loss needs a speed and this condition does not fix one, so the figure
+ * is an underestimate of the heat and therefore an overestimate of the time.
+ *
+ * The result is not monotonic in size, which is the point of showing it.
+ *
+ * @param {object} args
+ * @param {{mass_g:number, magnet_max_c:number, winding_max_c:number}} args.motor
+ * @param {{peak_a:number, rm_ohm:number}} args.spec published constants
+ * @param {number} args.ambient_c
+ * @param {number} args.seconds how far into the hold to report a temperature
+ */
+export function peakCurrentSoak({ motor, spec, ambient_c, seconds, c = SPECIFIC_HEAT }) {
+  if (spec?.peak_a == null || spec?.rm_ohm == null) {
+    // The null rule: a frame without published constants is not given a
+    // neighbour's, it is reported as unmodellable.
+    return { modelled: false, heat_w: null, temp_c: null, seconds_to_limit: null, assumes: [] };
+  }
+  const mass_kg = motor.mass_g / 1000;
+  const heat_w = spec.peak_a * spec.peak_a * spec.rm_ohm;
+  const limit = bindingLimit(motor, ambient_c);
+  return {
+    modelled: true,
+    heat_w,
+    temp_c: ambient_c + adiabaticRise(heat_w, mass_kg, seconds, c),
+    seconds_to_limit: timeToRise(heat_w, mass_kg, limit.headroom_c, c),
+    binds: limit.binds,
+    limit_c: limit.limit_c,
+    assumes: [
+      `Each frame holds its own published peak current of ${spec.peak_a} A.`,
+      "Copper loss only; iron loss needs a speed and this condition does not fix one, so the heat is an underestimate.",
+      ...ASSUMES,
+      "No cooling is modelled, so this is the earliest the limit can arrive.",
+    ],
+  };
+}

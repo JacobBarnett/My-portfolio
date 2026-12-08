@@ -15,7 +15,13 @@
 import { geometryOf } from "../anatomy.mjs";
 import { SERIES } from "./Charts.jsx";
 
+/**
+ * The motor, and only the motor, wears the heat colour. `joint.mjs` models
+ * the motor; the gearbox, the housing and the output are drawn in neutral
+ * ink because nothing here computes a temperature for them.
+ */
 const HEAT = SERIES.current;
+const HEAT_VAR = "var(--ab-heat)";
 
 const VB_W = 460;
 const VB_H = 364;
@@ -68,7 +74,7 @@ function Teeth({ from, to, at, count = 9, size = 1.3, flip = false }) {
   return <g>{marks}</g>;
 }
 
-export default function Actuator({ motor, gear, ratio, stages, note = null }) {
+export default function Actuator({ motor, gear, ratio, stages, note = null, heatColor = HEAT }) {
   // Radii in millimetres, from the published frame outward.
   const shaft = motor.shaft_diameter_mm / 2;
   const stator = motor.stator_diameter_mm / 2;
@@ -102,7 +108,7 @@ export default function Actuator({ motor, gear, ratio, stages, note = null }) {
   ];
 
   return (
-    <figure className="ab-figure ab-act">
+    <figure className="ab-figure ab-act" style={{ "--ab-heat": heatColor }}>
       <svg
         viewBox={`0 0 ${VB_W} ${VB_H}`}
         className="ab-act-svg"
@@ -121,7 +127,7 @@ export default function Actuator({ motor, gear, ratio, stages, note = null }) {
             <line x1="0" y1="0" x2="0" y2="7" stroke="currentColor" strokeOpacity="0.5" strokeWidth="1" />
           </pattern>
           <pattern id="ab-hatch-heat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-            <line x1="0" y1="0" x2="0" y2="6" stroke={HEAT} strokeOpacity="0.85" strokeWidth="1.6" />
+            <line x1="0" y1="0" x2="0" y2="6" stroke={HEAT_VAR} strokeOpacity="0.85" strokeWidth="1.6" />
           </pattern>
         </defs>
 
@@ -163,7 +169,7 @@ export default function Actuator({ motor, gear, ratio, stages, note = null }) {
           inner={7}
           outer={stator}
           fill="none"
-          stroke={HEAT}
+          stroke={HEAT_VAR}
           strokeOpacity="0.9"
           strokeWidth="1.2"
         />
@@ -295,7 +301,7 @@ export default function Actuator({ motor, gear, ratio, stages, note = null }) {
             x2={ax((mot[0] + mot[1]) / 2)}
             y1={ry(stator - 4)}
             y2={ry(house + 7)}
-            stroke={HEAT}
+            stroke={HEAT_VAR}
             strokeOpacity="0.75"
             strokeWidth="1"
           />
@@ -304,7 +310,7 @@ export default function Actuator({ motor, gear, ratio, stages, note = null }) {
             y={ry(house + 9)}
             textAnchor="middle"
             className="ab-det"
-            fill={HEAT}
+            fill={HEAT_VAR}
           >
             every watt, here
           </text>

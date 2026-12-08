@@ -78,13 +78,13 @@ export function ironbowCss(t) {
  * A CSS gradient across the whole palette, so the bar on screen and the motor
  * in the viewport are coloured by one function and cannot drift apart.
  */
-export function ironbowGradient(steps = 24) {
+export function ironbowGradient(steps = 24, direction = "to top") {
   const stops = [];
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     stops.push(`${ironbowCss(t)} ${(t * 100).toFixed(1)}%`);
   }
-  return `linear-gradient(to top, ${stops.join(", ")})`;
+  return `linear-gradient(${direction}, ${stops.join(", ")})`;
 }
 
 /**

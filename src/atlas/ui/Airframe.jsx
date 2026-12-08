@@ -26,8 +26,18 @@
 
 import { SERIES } from "./Charts.jsx";
 
-/** The motors, and only the motors, wear the heat colour. */
+/**
+ * The motors, and only the motors, wear the heat colour.
+ *
+ * Read through a custom property so the thermal view can repaint every
+ * motor in the drawing, including the one in the mount detail, without
+ * threading a colour through each sub-component. The frame, the arms and
+ * the propellers keep the page's neutral ink in both modes, and that is a
+ * claim rather than a default: `mission.mjs` models the motors and nothing
+ * else, so nothing else is entitled to a temperature colour.
+ */
 const HEAT = SERIES.current;
+const HEAT_VAR = "var(--ab-heat)";
 
 const VB = 460;
 const C = VB / 2;
@@ -194,14 +204,14 @@ function MountDetail({ layout, motorName }) {
       ))}
 
       {/* Motor: published base, then the bell. */}
-      <rect x={cx - motorW / 2} y={baseTop} width={motorW} height={armTop - baseTop} fill={HEAT} fillOpacity="0.55" />
+      <rect x={cx - motorW / 2} y={baseTop} width={motorW} height={armTop - baseTop} fill={HEAT_VAR} fillOpacity="0.55" />
       <rect
         x={cx - motorW / 2}
         y={bellTop}
         width={motorW}
         height={baseTop - bellTop}
         rx={d(2)}
-        fill={HEAT}
+        fill={HEAT_VAR}
         fillOpacity="0.95"
       />
       {/* Bell vents, seen edge on. */}
@@ -271,6 +281,7 @@ function MountDetail({ layout, motorName }) {
 }
 
 export default function Airframe({
+  heatColor = HEAT,
   layout,
   hoverG,
   motorName,
@@ -325,7 +336,7 @@ export default function Airframe({
   ];
 
   return (
-    <figure className="ab-figure ab-air">
+    <figure className="ab-figure ab-air" style={{ "--ab-heat": heatColor }}>
       <svg
         viewBox={`0 0 ${VB} ${VB}`}
         className="ab-air-svg ab-air-plan"
@@ -585,7 +596,7 @@ export default function Airframe({
                 />
               );
             })}
-            <circle cx={p.px} cy={p.py} r={motorR} fill={HEAT} fillOpacity="0.95" />
+            <circle cx={p.px} cy={p.py} r={motorR} fill={HEAT_VAR} fillOpacity="0.95" />
             <circle
               cx={p.px}
               cy={p.py}
@@ -623,7 +634,7 @@ export default function Airframe({
         {mounts.map((p, i) => {
           const arrow = spinArrow({ cx: p.px, cy: p.py, r: motorR + mm(10), spin: p.spin });
           return (
-            <g key={`spin-${i}`} stroke={HEAT} strokeOpacity="0.9" fill={HEAT} fillOpacity="0.9">
+            <g key={`spin-${i}`} stroke={HEAT_VAR} strokeOpacity="0.9" fill={HEAT_VAR} fillOpacity="0.9">
               <path d={arrow.arc} fill="none" strokeWidth="1.6" />
               <path d={arrow.tip} strokeWidth="0.5" />
             </g>
