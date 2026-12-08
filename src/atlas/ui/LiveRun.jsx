@@ -212,12 +212,14 @@ export default function LiveRun() {
               aria-valuemin={AMBIENT_C}
               aria-valuemax={limit.limit_c}
             />
-            <span className="ab-run-limit">{limit.limit_c}&deg;C magnet limit</span>
+            <span className="ab-run-limit">{limit.limit_c}&deg;C magnet limit, lumped</span>
           </div>
           <div className="ab-run-clock">
             <span>{state.elapsed.toFixed(1)}s elapsed</span>
             <span>
-              magnets bind before the {limit.winding_c}&deg;C winding limit
+              {thermal
+                ? `four nodes: the windings reach ${limit.winding_c}\u00B0C first`
+                : `one lump: the magnets reach ${limit.limit_c}\u00B0C first`}
             </span>
           </div>
         </div>

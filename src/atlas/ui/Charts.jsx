@@ -634,7 +634,7 @@ export function LimitChart({ rows, thermalAt, currentAt, gap, width = 640, heigh
 
       <div className="ab-legend">
         <span className="ab-legend-item">
-          <i style={{ background: HEAT }} /> Thermal, against the magnet limit
+          <i style={{ background: HEAT }} /> Thermal, against the lumped magnet limit
         </span>
         <span className="ab-legend-item">
           <i style={{ background: AMPS }} /> Current, against the rated peak

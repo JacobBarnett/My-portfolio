@@ -108,6 +108,41 @@ The design search surfaces this directly: a 2206.5 asked for 900 g on a 7-inch p
 draws **18.3 A, inside the 23 A rating**, and still cooks. There is a test for exactly that
 case.
 
+## Which part fails, and the two models that disagree
+
+`thermal.mjs` holds the motor as one lump. Every duration quoted on the page is that
+model's, because it is the only one the published figures support unaided: it needs a
+mass and a specific heat and nothing else.
+
+A single mass has a single temperature, so it decides which part fails by measuring two
+different limits against the same number, and it concludes the magnets reach 150 °C
+before the windings reach 180 °C.
+
+`network.mjs` gives the motor four nodes instead, with the conductances derived from the
+same published geometry. The air gap is computed rather than assumed: conduction across
+the published clearance, enhanced by rotation at the Taylor number the solver's own RPM
+gives. It reaches the opposite conclusion, and not narrowly. At full throttle:
+
+| node | °C |
+|---|---|
+| Windings | 220 |
+| Stator | 112 |
+| Magnets | 55 |
+| Bell | 54 |
+
+The magnets sit across the air gap from the only thing making heat, and a quarter of a
+millimetre of air is a good insulator, so they never catch up. The winding binds, at
+every cooling figure tried. A test pins that.
+
+**Atlas's own run is the tie-breaker.** They ran a 3115 until *the winding insulation
+melted*. The distributed model predicts their failure; the lumped model predicts a
+different one.
+
+So the page says both, deliberately: the time is the lump's, because that is what the
+data supports, and the part is the network's, because that is what the failure shows.
+Three interface conductances are estimates, named in the source, and the slot figure is
+the one that sets how hot the winding reads. A thermocouple in a slot closes it.
+
 ## The thermal view
 
 Atlas recorded thermal video of the 3115 run and
@@ -146,7 +181,8 @@ not compute, the suite fails.
 | `limits.mjs` | Which limit binds first, and the throttle band between them |
 | `mission.mjs` | One motor flying a real profile, and what the payload ceiling costs |
 | `joint.mjs` | The same motor held at zero speed, and the gear ratio heat demands |
-| `thermography.mjs` | The ironbow palette and the scale, and what a one-node model may draw |
+| `thermography.mjs` | The ironbow palette and the scale |
+| `network.mjs` | Four nodes, the conductances between them, and which limit they bind on |
 | `independent.node-test.mjs` | Every headline figure re-derived in closed form, importing only the catalogue |
 | `anatomy.mjs` | The nine assemblies: published dimensions, and the derived split |
 | `ui/Charts.jsx` | Hand-authored SVG, no charting library |

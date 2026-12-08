@@ -430,13 +430,27 @@ export default function AtlasBench() {
             {cross.inside.current_a.toFixed(1)}&nbsp;A of a{" "}
             {cross.inside.peak_a}&nbsp;A rating, with{" "}
             {cross.inside.spare_a.toFixed(1)}&nbsp;A still spare, for{" "}
-            {Math.round(cross.inside.thrust_g)}&nbsp;g of thrust. The magnets reach{" "}
-            {cross.inside.limit_c}&nbsp;&deg;C in{" "}
+            {Math.round(cross.inside.thrust_g)}&nbsp;g of thrust, and something inside it
+            reaches a published limit in{" "}
             {cross.inside.seconds_adiabatic.toFixed(0)} to{" "}
             {cross.inside.seconds_cooled.toFixed(0)} seconds. A peak current published with no
             duration beside it can&rsquo;t tell anybody that.
           </p>
         )}
+
+        <p className="ab-p">
+          <b>Which something, I show you twice, because the two answers disagree.</b> Held as
+          one lump the motor hits the {cross.inside?.limit_c ?? 150}&nbsp;&deg;C magnet limit
+          first, and every duration on this page is that model&rsquo;s, because it is the one
+          your published figures support unaided. Given four nodes it is the windings that
+          get there, while the magnets sit near 50&nbsp;&deg;C across the air gap from the
+          heat.{" "}
+          <a href={PUBLISHED_RUN.source}>Your own run</a> melted a winding, which is the four
+          node answer. The motor at the top of this page will show you that gradient if you
+          press Thermal camera, and the crossover above is unchanged either way: the throttle
+          where heat runs out and the throttle where current runs out are still{" "}
+          {pct0(cross.thermal_at)} and {pct0(cross.current_at)}.
+        </p>
 
         <Assumptions items={cross.assumes} label="What this crossover rests on" />
       </section>
@@ -993,12 +1007,37 @@ export default function AtlasBench() {
                 {variant(chosen.motor, chosen.kv).mass_g}&nbsp;g of motor is a clock, and it
                 starts the moment the throttle goes up.
               </p>
-              <Detail summary="Why the magnets are the limit and not the windings">
+              <Detail summary="Which part fails first, and why I show you two answers">
                 <p className="ab-p">
-                  The magnets reach 150&nbsp;&deg;C before the windings reach 180, and that
-                  ordering matters more than the gap suggests. A cooked winding stops the
-                  motor and tells you about it. A partly demagnetised rotor flies the mission,
-                  lands fine, and comes back quietly slower every time after that.
+                  Held as one lump, the motor reaches the 150&nbsp;&deg;C magnet limit before
+                  the 180&nbsp;&deg;C winding limit, and every duration on this page is that
+                  model&rsquo;s. It is the conservative one and the only one your published
+                  figures support on their own, because it needs nothing but a mass and a
+                  specific heat.
+                </p>
+                <p className="ab-p">
+                  It is also the one model that cannot answer the question. A single mass has
+                  one temperature, so it decides which part fails by comparing two limits
+                  against the same number. Give the motor four nodes instead, with the
+                  conductances derived from your own geometry, and the answer changes: the
+                  windings run far hotter than everything else, because the magnets sit
+                  across the air gap from the only thing making heat, and an air gap a
+                  quarter of a millimetre wide is a good insulator. The windings reach 180
+                  while the magnets are still near 50. That held at every cooling figure I
+                  tried.
+                </p>
+                <p className="ab-p">
+                  <b>Your own test agrees with the four node model.</b> You ran a 3115 until
+                  the winding insulation melted, not until the rotor demagnetised. The
+                  thermal camera on the motor at the top of this page is that model, so you
+                  can see the gradient it predicts.
+                </p>
+                <p className="ab-p">
+                  Which leaves the honest summary: the time is the lump&rsquo;s, because that
+                  is what your data supports, and the part is the network&rsquo;s, because
+                  that is what your failure shows. Closing the gap between them needs a
+                  thermocouple in a slot, which is a morning&rsquo;s work on a bench you
+                  already own.
                 </p>
               </Detail>
               <div className={`ab-verdict ${thermal.budget.sustainable ? "ab-ok" : "ab-bad"}`}>
@@ -1007,7 +1046,7 @@ export default function AtlasBench() {
                   <>
                     Settles at <b>{thermal.budget.steady_state_c.toFixed(0)}&deg;C</b>, which is{" "}
                     {(thermal.budget.limit_c - thermal.budget.steady_state_c).toFixed(0)}&deg;C below
-                    the magnet limit. This one can be held indefinitely.
+                    the magnet limit the lump binds on. This one can be held indefinitely.
                   </>
                 ) : (
                   <>

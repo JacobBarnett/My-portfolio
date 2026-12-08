@@ -206,9 +206,11 @@
           winding temperature rise &mdash; the one term a first-order model omits, matching the
           edge-of-power-band divergence Atlas documents</li>
         <li>Added the thermal model the catalogue omits: asked for 900&nbsp;g of thrust a 2206.5
-          draws <b class="k">18.3&nbsp;A of a 23&nbsp;A rating</b> and still reaches the 150&deg;C
-          magnet limit in 49&ndash;73 seconds, so above ~70% throttle <b class="k">heat binds before
-          current</b></li>
+          draws <b class="k">18.3&nbsp;A of a 23&nbsp;A rating</b> and still cooks in
+          49&ndash;73 seconds, so above ~70% throttle <b class="k">heat binds before
+          current</b>. A four-node version off the same geometry puts the
+          <b class="k">windings</b> at the limit, magnets near 50&deg;C, predicting the
+          melted winding Atlas reported</li>
         <li>Same two limits at zero speed, where a robot joint has no back EMF and no
           mechanical output, so <b class="k">every watt in is heat</b> and gearing cuts current as
           1/N but heat as 1/N&sup2;: a quadruped knee geared off the published current rating lands
