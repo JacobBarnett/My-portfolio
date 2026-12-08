@@ -1895,3 +1895,100 @@
   font-size: 0.82em;
   color: var(--ink-3);
 }
+
+/* ── flying the mission ─────────────────────────────────────────────── */
+
+.ab-fly {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 0 0 0.75rem;
+}
+.ab-fly .ab-run-go { flex: 0 0 auto; min-width: 7.5rem; }
+.ab-fly-reset {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  background: var(--raised);
+  border: 1px solid var(--line);
+  padding: 0.5rem 0.7rem;
+  cursor: pointer;
+}
+.ab-fly-reset:disabled { opacity: 0.4; cursor: default; }
+
+.ab-fly-read {
+  display: flex;
+  gap: 1.1rem;
+  flex-wrap: wrap;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  margin-left: auto;
+}
+.ab-fly-read b { color: var(--ink); font-weight: 600; }
+.ab-fly-read b.ab-hot { color: var(--critical); }
+.ab-fly-phase { color: var(--ink-2); }
+
+/* The phases, sized by their own duration, so the bar is the mission. */
+.ab-fly-track {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  margin: 0 0 1.1rem;
+  font-family: var(--mono);
+  font-size: 0.62rem;
+  color: var(--ink-3);
+}
+.ab-fly-seg {
+  background: var(--raised);
+  border-top: 1px solid var(--line);
+  padding: 0.3rem 0.35rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ab-fly-seg.on {
+  color: var(--plane);
+  background: var(--blue);
+  border-top-color: var(--blue);
+}
+.ab-fly-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+/* Turning propellers. The group's own bounding box is centred on its hub,
+   because two swept blades sit opposite each other, so fill-box gives each
+   disc the right pivot without hard-coding four centres. */
+.ab-prop { transform-box: fill-box; transform-origin: center; }
+.ab-prop-on { animation-name: abProp; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes abProp { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ab-prop-on { animation: none; }
+}
+
+/* The four nodes, listed in the corner of the thermal frame. */
+.ab-therm-nodes {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 2.4rem;
+  display: grid;
+  gap: 0.12rem;
+}
+.ab-therm-node {
+  display: grid;
+  grid-template-columns: 0.55rem 4.6rem auto;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.62rem;
+  color: rgba(253, 238, 136, 0.72);
+}
+.ab-therm-node i { display: block; width: 0.55rem; height: 0.55rem; border: 1px solid rgba(0,0,0,0.6); }
+.ab-therm-node b { font-variant-numeric: tabular-nums; color: #fdee88; }

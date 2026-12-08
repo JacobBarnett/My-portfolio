@@ -157,7 +157,7 @@ not compute, the suite fails.
 | `ui/Actuator.jsx` | A quasi-direct-drive joint in longitudinal section |
 
 ```bash
-npm run test:atlas    # 174 tests
+npm run test:atlas    # 182 tests
 ```
 
 ## The motor on the page

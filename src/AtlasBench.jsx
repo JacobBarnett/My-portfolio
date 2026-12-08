@@ -44,6 +44,7 @@ import Airframe from "./atlas/ui/Airframe.jsx";
 import Actuator from "./atlas/ui/Actuator.jsx";
 import LiveRun from "./atlas/ui/LiveRun.jsx";
 import MotorLineup from "./atlas/ui/MotorLineup.jsx";
+import { SPIN_DIVISOR } from "./atlas/ui/Motor3D.jsx";
 import "./AtlasBench.css";
 
 const pct = (v) => `${(v * 100).toFixed(1)}%`;
@@ -51,7 +52,7 @@ const pct0 = (v) => `${Math.round(v * 100)}%`;
 const int = (v) => Math.round(v).toLocaleString();
 
 /** A test in anatomy.node-test.mjs fails if this drifts from the real count. */
-const TEST_COUNT = 174;
+const TEST_COUNT = 182;
 
 /* How well a frame cools a motor, as the three decisions somebody actually
  * makes. The bench figure used everywhere else on this page is the first one,
@@ -152,6 +153,13 @@ export default function AtlasBench() {
   // motor inside the actuator. Nothing else on either drawing is entitled
   // to a temperature colour, so nothing else gets one.
   const [flightThermal, setFlightThermal] = useState(false);
+  // The flight clock. The aircraft section had a chart of the mission but no
+  // way to watch it happen, which is the half of it a pilot actually lives
+  // through: heat carries across the phases, so the interesting thing is the
+  // order they arrive in and not the peak on its own.
+  const [flying, setFlying] = useState(false);
+  const [flightSpeed, setFlightSpeed] = useState(5);
+  const [flightT, setFlightT] = useState(0);
   const [jointThermal, setJointThermal] = useState(false);
 
   const flightArgs = useMemo(
@@ -193,13 +201,73 @@ export default function AtlasBench() {
   const gear = useMemo(() => planetary(jointArgs.motor), [jointArgs]);
   const jointCloses = useMemo(() => closingConductance(jointArgs), [jointArgs]);
 
+  // The sample the flight clock is sitting on. The trace is the mission
+  // model's own output, so pressing play reads the model rather than
+  // animating a guess beside it.
+  const flightNow = useMemo(() => {
+    const trace = flight.trace;
+    if (!trace?.length) return null;
+    const last = trace[trace.length - 1];
+    if (flightT >= last.t) return last;
+    const i = Math.min(
+      trace.length - 1,
+      Math.max(0, Math.round((flightT / last.t) * (trace.length - 1))),
+    );
+    return trace[i];
+  }, [flight.trace, flightT]);
+
+  const flightPhase = useMemo(
+    () => flight.phases.find((p) => p.key === flightNow?.phase) ?? null,
+    [flight.phases, flightNow],
+  );
+
+  // One clock, advanced on a frame and not on an interval, so the aircraft
+  // and the readouts beside it can never disagree about the time.
+  useEffect(() => {
+    if (!flying) return undefined;
+    let raf = 0;
+    let last = performance.now();
+    const total = flight.seconds;
+    const tick = (now) => {
+      raf = requestAnimationFrame(tick);
+      const dt = Math.min((now - last) / 1000, 0.05) * flightSpeed;
+      last = now;
+      setFlightT((t) => {
+        const next = t + dt;
+        if (next >= total) {
+          setFlying(false);
+          return total;
+        }
+        return next;
+      });
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [flying, flightSpeed, flight.seconds]);
+
+  // Changing how the frame cools changes the whole flight, so the clock goes
+  // back to the start rather than carrying a temperature from another run.
+  useEffect(() => {
+    setFlying(false);
+    setFlightT(0);
+  }, [cooling]);
+
   // The aircraft's motors are all one temperature: four identical motors on
   // a symmetric frame, so the model has one number for them and the drawing
   // shows one colour.
   const flightScale = useMemo(() => thermalScale(flightArgs.motor, 25), [flightArgs]);
+  const flightShownC = flightT > 0 && flightNow ? flightNow.temp_c : flight.peak_c;
+  // The discs turn at the speed the solver found for the phase being flown,
+  // slowed by the same divisor the motor on this page uses, so the aircraft
+  // reads as an aircraft rather than as a strobe.
+  const flightSpinSeconds = useMemo(() => {
+    const rpm = (flightPhase?.rpm ?? 0) / SPIN_DIVISOR;
+    if (!(rpm > 0)) return 1;
+    return Math.max(0.25, Math.min(3, 60 / rpm));
+  }, [flightPhase]);
   const flightHeat = useMemo(
-    () => (flightThermal ? ironbowCss(flightScale.at(flight.peak_c)) : undefined),
-    [flightThermal, flightScale, flight.peak_c],
+    () => (flightThermal ? ironbowCss(flightScale.at(flightShownC)) : undefined),
+    [flightThermal, flightScale, flightShownC],
   );
 
   // The actuator is drawn at the ratio that holds indefinitely, so the
@@ -384,6 +452,76 @@ export default function AtlasBench() {
           integrated over time.
         </p>
 
+        <div className="ab-fly">
+          <button
+            type="button"
+            className={`ab-run-go ${flying ? "ab-run-stop" : ""}`}
+            onClick={() => {
+              if (flightT >= flight.seconds) {
+                setFlightT(0);
+                setFlying(true);
+              } else {
+                setFlying((v) => !v);
+              }
+            }}
+          >
+            {flightT >= flight.seconds ? "Run again" : flying ? "Pause" : "Run"}
+          </button>
+          <div className="ab-run-speed" role="group" aria-label="Clock speed">
+            {[1, 5, 20].map((x) => (
+              <button
+                key={x}
+                type="button"
+                className={x === flightSpeed ? "on" : ""}
+                onClick={() => setFlightSpeed(x)}
+              >
+                {x}&times;
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="ab-fly-reset"
+            onClick={() => {
+              setFlying(false);
+              setFlightT(0);
+            }}
+            disabled={flightT === 0}
+          >
+            Reset
+          </button>
+
+          <div className="ab-fly-read">
+            <span className="ab-fly-phase">
+              {flightT > 0 && flightPhase ? flightPhase.label : "Peak across the flight"}
+            </span>
+            <span>{Math.round(flightT)}s of {flight.seconds}s</span>
+            <span>
+              <b className={flightShownC >= flight.limit_c ? "ab-hot" : ""}>
+                {Math.round(flightShownC)}&nbsp;&deg;C
+              </b>{" "}
+              of {flight.limit_c}
+            </span>
+            <span>
+              {(flightT > 0 && flightNow ? flightNow.current_a : flight.peak_current_a).toFixed(1)}
+              &nbsp;A
+            </span>
+          </div>
+        </div>
+
+        <div className="ab-fly-track" aria-hidden="true">
+          {flight.phases.map((ph) => (
+            <span
+              key={ph.key}
+              className={`ab-fly-seg ${flightPhase?.key === ph.key && flightT > 0 ? "on" : ""}`}
+              style={{ flexGrow: ph.seconds }}
+            >
+              {ph.short}
+            </span>
+          ))}
+          <i className="ab-fly-head" style={{ left: `${(flightT / flight.seconds) * 100}%` }} />
+        </div>
+
         <div className="ab-therm-bar-row">
           <button
             type="button"
@@ -395,8 +533,9 @@ export default function AtlasBench() {
           </button>
           {flightThermal && (
             <span className="ab-therm-caption">
-              All four motors at {Math.round(flight.peak_c)}&nbsp;&deg;C, their peak across
-              the flight, of a {flight.limit_c}&nbsp;&deg;C limit. One colour because four
+              All four motors at {Math.round(flightShownC)}&nbsp;&deg;C
+              {flightT > 0 ? ", right now in the flight" : ", their peak across the flight"}, of a{" "}
+              {flight.limit_c}&nbsp;&deg;C limit. One colour because four
               identical motors on a symmetric frame are one number to this model. The frame,
               the arms and the propellers stay in neutral ink: nothing here computes a
               temperature for them, so nothing here may colour them.
@@ -406,6 +545,8 @@ export default function AtlasBench() {
 
         <Airframe
           heatColor={flightHeat}
+          spinning={flying}
+          spinSeconds={flightSpinSeconds}
           layout={layout}
           hoverG={(hoverThrust(AIRFRAME) / KGF_N) * 1000}
           motorName="Pathfinder 2206.5"

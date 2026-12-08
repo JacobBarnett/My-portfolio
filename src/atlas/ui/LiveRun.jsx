@@ -19,7 +19,8 @@ import { packVoltage } from "../motor.mjs";
 import { solve } from "../bench.mjs";
 import { propByLabel } from "../shelf.mjs";
 import { bindingLimit, stepTemperature } from "../thermal.mjs";
-import { FIELD_LIMITS, ironbowCss, ironbowGradient, readout, thermalScale } from "../thermography.mjs";
+import { atAmbient, networkBinds, networkOf, stepNetwork } from "../network.mjs";
+import { ironbowCss, ironbowGradient, thermalScale } from "../thermography.mjs";
 import Motor3D, { SPIN_DIVISOR, partSpecs } from "./Motor3D.jsx";
 
 const AMBIENT_C = 25;
@@ -49,9 +50,17 @@ export default function LiveRun() {
   const point = solve({ motor: spec, prop, volts: throttle * pack });
   const heat_w = point.copper_w + point.iron_w;
 
-  const sim = useRef({ elapsed: 0, rise: 0, failed: false });
-  const inputs = useRef({ heat_w, speed, running });
-  inputs.current = { heat_w, speed, running };
+  // Two models run side by side. The lump owns every number quoted on this
+  // page, because it needs nothing but published mass. The network owns the
+  // picture, because the lump has only one part to colour.
+  const [nodes, setNodes] = useState(() => atAmbient(AMBIENT_C));
+  const net = useMemo(() => networkOf(entry, point.rpm), [entry, point.rpm]);
+  const sim = useRef({ elapsed: 0, rise: 0, failed: false, nodes: atAmbient(AMBIENT_C) });
+  const inputs = useRef({ heat_w, speed, running, net, copper_w: 0, iron_w: 0 });
+  inputs.current = {
+    heat_w, speed, running, net,
+    copper_w: point.copper_w, iron_w: point.iron_w,
+  };
 
   useEffect(() => {
     let raf = 0;
@@ -69,6 +78,14 @@ export default function LiveRun() {
         const dt = dtReal * sp;
         s.elapsed += dt;
         s.rise = stepTemperature(s.rise, hw, entry.mass_g / 1000, HA, dt);
+        s.nodes = stepNetwork(s.nodes, {
+          net: inputs.current.net,
+          copper_w: inputs.current.copper_w,
+          iron_w: inputs.current.iron_w,
+          ambient_c: AMBIENT_C,
+          hA: HA,
+          dt_s: dt,
+        });
         if (s.rise >= limit.headroom_c) {
           s.rise = limit.headroom_c;
           s.failed = true;
@@ -78,6 +95,7 @@ export default function LiveRun() {
       if (now - lastPaint > 33) {
         lastPaint = now;
         setState({ elapsed: s.elapsed, rise: s.rise, failed: s.failed });
+        setNodes(s.nodes);
       }
     };
     raf = requestAnimationFrame(tick);
@@ -89,8 +107,9 @@ export default function LiveRun() {
   }, [state.failed, running]);
 
   const reset = useCallback(() => {
-    sim.current = { elapsed: 0, rise: 0, failed: false };
+    sim.current = { elapsed: 0, rise: 0, failed: false, nodes: atAmbient(AMBIENT_C) };
     setState({ elapsed: 0, rise: 0, failed: false });
+    setNodes(atAmbient(AMBIENT_C));
     setRunning(false);
   }, []);
 
@@ -109,7 +128,16 @@ export default function LiveRun() {
   const tempC = AMBIENT_C + state.rise;
   const frac = Math.max(0, Math.min(1, state.rise / limit.headroom_c));
   const scale = useMemo(() => thermalScale(entry, AMBIENT_C), [entry]);
-  const cam = readout(tempC, scale);
+  const temps = Object.values(nodes);
+  const cam = {
+    max_c: Math.max(...temps),
+    min_c: Math.min(...temps),
+    centre_c: nodes.stator,
+    uniform: false,
+    at_limit: nodes.windings >= entry.winding_max_c || nodes.magnets >= entry.magnet_max_c,
+    fraction: scale.at(Math.max(...temps)),
+  };
+  const binds = networkBinds(nodes, entry);
   const bar = useMemo(() => ironbowGradient(), []);
   const liveRpm = running && !state.failed ? point.rpm : 0;
 
@@ -122,6 +150,7 @@ export default function LiveRun() {
           heat={frac}
           thermal={thermal}
           tempC={tempC}
+          nodeC={nodes}
           ambientC={AMBIENT_C}
           exploded={exploded}
           selected={picked}
@@ -135,6 +164,8 @@ export default function LiveRun() {
             bar={bar}
             ambient={AMBIENT_C}
             elapsed={state.elapsed}
+            nodes={nodes}
+            binds={binds}
           />
         )}
         <div className={`ab-run-badge ${state.failed || thermal ? "ab-hide" : ""}`}>
@@ -245,16 +276,28 @@ export default function LiveRun() {
         </p>
         {thermal && (
           <p className="ab-run-note ab-run-note-warn">
-            <b>This picture is flat on purpose.</b> {FIELD_LIMITS.reason}{" "}
-            {FIELD_LIMITS.real_note} {FIELD_LIMITS.surface_note} You already have the real
-            thing:{" "}
+            <b>Four nodes, not one.</b> The figures on the rest of this page come from a
+            lumped model, which holds the whole motor at one temperature because it needs
+            nothing but your published mass. It cannot say which part is hot, so this view
+            is a separate four node network: windings, stator, magnets, bell, with the
+            conductances between them derived from your own geometry. The air gap is the
+            one that matters and it is computed, not guessed: conduction across the
+            published clearance, enhanced by rotation at the Taylor number the solver's own
+            RPM gives.{" "}
+            <b>
+              The two models disagree about which limit binds, and the disagreement is
+              worth your attention.
+            </b>{" "}
+            The lump says the magnets reach 150&nbsp;&deg;C first. The network says the
+            windings reach 180&nbsp;&deg;C first, by a wide margin, because the magnets sit
+            across the air gap from the only thing making heat. That holds at every cooling
+            figure I tried.{" "}
             <a href={PUBLISHED_RUN.thermal_recording} target="_blank" rel="noreferrer">
-              the thermal recording you published with the 3115 run
-            </a>{" "}
-            is the measurement this view is missing. A camera pointed at a bench is all it
-            would take to replace the flat colour with a field, and the code already has
-            somewhere for that data to land.
-          </p>
+              Your own run melted a winding
+            </a>
+            , which is the distributed model's answer and not the lump's. Three of these
+            conductances are estimates, named in the source, and the slot figure is the one
+            that sets how hot the winding reads.</p>
         )}
         <p className="ab-run-note">
           The speed and the heat are the model&rsquo;s too. The bell turns at the RPM the solver
@@ -331,7 +374,7 @@ function Read({ label, value, unit, bad = false }) {
  * those are settings that change a measurement and nothing in this frame is
  * a measurement.
  */
-function ThermalHud({ cam, scale, bar, ambient, elapsed }) {
+function ThermalHud({ cam, scale, bar, ambient, elapsed, nodes, binds }) {
   const marks = [
     { c: scale.winding_c, label: `${scale.winding_c} winding` },
     { c: scale.magnet_c, label: `${scale.magnet_c} magnet` },
@@ -378,10 +421,27 @@ function ThermalHud({ cam, scale, bar, ambient, elapsed }) {
       </div>
 
       <div className="ab-therm-foot">
-        <span>LUMPED MODEL &middot; NOT A MEASUREMENT</span>
+        <span>
+          {binds.binds === "winding" ? "WINDING" : "MAGNET"} BINDS FIRST &middot; FOUR NODE
+          MODEL &middot; NOT A MEASUREMENT
+        </span>
         <span>{elapsed.toFixed(1)}s</span>
       </div>
-      <div className="ab-therm-spread">Max minus min 0.0&deg;C: the model has one node</div>
+      <div className="ab-therm-nodes">
+        {[
+          ["Windings", nodes.windings],
+          ["Stator", nodes.stator],
+          ["Magnets", nodes.magnets],
+          ["Bell", nodes.bell],
+        ].map(([label, v]) => (
+          <div key={label} className="ab-therm-node">
+            <i style={{ background: ironbowCss(scale.at(v)) }} />
+            <span>{label}</span>
+            <b>{v.toFixed(0)}</b>
+          </div>
+        ))}
+      </div>
+
     </div>
   );
 }

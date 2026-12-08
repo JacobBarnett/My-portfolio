@@ -282,6 +282,8 @@ function MountDetail({ layout, motorName }) {
 
 export default function Airframe({
   heatColor = HEAT,
+  spinning = false,
+  spinSeconds = 1,
   layout,
   hoverG,
   motorName,
@@ -552,28 +554,39 @@ export default function Airframe({
 
         {/* Propellers. Translucent so the frame beneath stays readable, and
             swept the way each one actually turns. */}
-        {mounts.map((p, i) =>
-          Array.from({ length: layout.blades }, (_, b) => (
-            <path
-              key={`blade-${i}-${b}`}
-              d={bladePath({
-                cx: p.px,
-                cy: p.py,
-                hubR,
-                tipR: propR,
-                chordMax: mm(layout.prop_mm * 0.085),
-                spin: p.spin,
-                phase: (b / layout.blades) * Math.PI * 2 + i * 0.7,
-              })}
-              fill="currentColor"
-              fillOpacity="0.13"
-              stroke="currentColor"
-              strokeOpacity="0.5"
-              strokeWidth="1.1"
-              strokeLinejoin="round"
-            />
-          )),
-        )}
+        {mounts.map((p, i) => (
+          // Each disc is its own group so it can turn about its own hub, in
+          // its own direction. Adjacent rotors are opposed, and the drawing
+          // keeps that: a quad whose propellers all spun the same way would
+          // be drawing a machine that cannot hold a heading.
+          <g
+            key={`prop-${i}`}
+            className={`ab-prop${spinning ? " ab-prop-on" : ""}`}
+            style={spinning ? { animationDuration: `${spinSeconds}s`,
+              animationDirection: p.spin < 0 ? "reverse" : "normal" } : undefined}
+          >
+            {Array.from({ length: layout.blades }, (_, b) => (
+              <path
+                key={`blade-${i}-${b}`}
+                d={bladePath({
+                  cx: p.px,
+                  cy: p.py,
+                  hubR,
+                  tipR: propR,
+                  chordMax: mm(layout.prop_mm * 0.085),
+                  spin: p.spin,
+                  phase: (b / layout.blades) * Math.PI * 2 + i * 0.7,
+                })}
+                fill="currentColor"
+                fillOpacity="0.13"
+                stroke="currentColor"
+                strokeOpacity="0.5"
+                strokeWidth="1.1"
+                strokeLinejoin="round"
+              />
+            ))}
+          </g>
+        ))}
 
         {/* Motors. The bolt circle under each one is dashed because the arm
             hides it, and it is Atlas's published pattern, not a guess. */}

@@ -538,6 +538,27 @@ export function light(scene) {
 }
 
 /** Hover labels, keyed the same as the part specs. */
+/**
+ * Which node each assembly belongs to in the four node network.
+ *
+ * Nine drawn parts, four computed temperatures, so some parts share one.
+ * The base is bolted to the stator and the leads are the winding's own
+ * terminations, so each takes that node. The bearings bridge the stationary
+ * stator and the turning bell, so they are drawn at the mean of the two and
+ * that is a drawing decision rather than a computed temperature.
+ */
+export const PART_NODE = {
+  windings: "windings",
+  leads: "windings",
+  stator: "stator",
+  base: "stator",
+  magnets: "magnets",
+  backiron: "bell",
+  bell: "bell",
+  shaft: "bell",
+  bearings: ["stator", "bell"],
+};
+
 const LABELS = {
   bell: "Bell",
   magnets: "Magnets",
@@ -557,6 +578,8 @@ const LABELS = {
  * @param {number} props.heat 0 at ambient, 1 at the binding limit
  * @param {boolean} props.thermal render as a thermal camera would, flat
  * @param {number} props.tempC the lump temperature, for the thermal palette
+ * @param {object|null} props.nodeC per-node temperatures, when the four node
+ *   network is driving the view. Falls back to tempC everywhere when absent.
  * @param {number} props.ambientC
  * @param {boolean} props.exploded assembly separated
  * @param {string|null} props.selected key of the part being inspected
@@ -569,6 +592,7 @@ export default function Motor3D({
   heat = 0,
   thermal = false,
   tempC = 25,
+  nodeC = null,
   ambientC = 25,
   exploded = false,
   selected = null,
@@ -577,8 +601,8 @@ export default function Motor3D({
 }) {
   const mountRef = useRef(null);
   const hoverRef = useRef(null);
-  const live = useRef({ rpm, heat, thermal, tempC, ambientC, exploded, selected, hover: null });
-  live.current = { ...live.current, rpm, heat, thermal, tempC, ambientC, exploded, selected };
+  const live = useRef({ rpm, heat, thermal, tempC, nodeC, ambientC, exploded, selected, hover: null });
+  live.current = { ...live.current, rpm, heat, thermal, tempC, nodeC, ambientC, exploded, selected };
   const handlers = useRef({ onPick, onExplode });
   handlers.current = { onPick, onExplode };
 
@@ -748,6 +772,7 @@ export default function Motor3D({
     const hot = new THREE.Color(0xff4a1e);
     const highlight = new THREE.Color(HIGHLIGHT);
     const thermalColor = new THREE.Color();
+    const partColor = new Map();
     // The scene floor is the bottom of the same palette, so empty space in
     // the frame reads as ambient rather than as a hole.
     const bg = ironbow(0);
@@ -769,7 +794,7 @@ export default function Motor3D({
       last = now;
 
       const { rpm: r, heat: h, exploded: ex, selected: sel, hover } = live.current;
-      const { thermal: th, tempC: tc, ambientC: amb } = live.current;
+      const { thermal: th, tempC: tc, nodeC: nodes, ambientC: amb } = live.current;
 
       // Explode and reassemble, eased, so parts travel rather than teleport.
       explodeT += ((ex ? 1 : 0) - explodeT) * Math.min(1, dt * 5);
@@ -824,8 +849,22 @@ export default function Motor3D({
       // gradient it would have to invent.
       if (th) {
         const scale = thermalScale(motor, amb);
-        const c = ironbow(scale.at(tc));
-        thermalColor.setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
+        const paint = (temp) => {
+          const c = ironbow(scale.at(temp));
+          return new THREE.Color().setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
+        };
+        if (nodes) {
+          // Four computed temperatures spread over nine drawn parts.
+          for (const key of Object.keys(PART_NODE)) {
+            const n = PART_NODE[key];
+            const temp = Array.isArray(n)
+              ? n.reduce((a, k) => a + (nodes[k] ?? tc), 0) / n.length
+              : nodes[n] ?? tc;
+            partColor.set(key, paint(temp));
+          }
+        } else {
+          thermalColor.copy(paint(tc));
+        }
       }
 
       // The windings carry the copper loss, so the windings are what glows.
@@ -869,7 +908,7 @@ export default function Motor3D({
             // temperature would read as two temperatures. Emissive alone
             // means the pixel is the palette entry and nothing else.
             material.color.setHex(0x000000);
-            material.emissive.copy(thermalColor);
+            material.emissive.copy(partColor.get(p.key) ?? thermalColor);
             material.emissiveIntensity = 1;
             material.metalness = 0;
             material.roughness = 1;
@@ -880,10 +919,15 @@ export default function Motor3D({
           }
 
           const ghost = material.userData.ghost;
-          // A camera cannot see through a bell. In the thermal view the can
-          // is solid, so the windings making the heat are hidden behind it
-          // exactly as they are in the recording Atlas published.
-          let o = ghost == null || th ? 1 : solid(ghost);
+          // A real camera cannot see through a bell, and when this view had
+          // one temperature it was drawn solid for that reason. With four
+          // nodes it is no longer a camera frame: it is a cutaway of a
+          // computed field, and hiding the windings would hide the only part
+          // the field has anything interesting to say about. So the rotor
+          // stays see-through whenever the network is driving.
+          const xray = th && nodes;
+          let o = ghost == null || (th && !nodes) ? 1 : solid(ghost);
+          if (xray && ghost != null) o = Math.max(ghost, 0.22);
           // Picking the shell is the one case where you want to see it.
           if (!th && p.key === "bell" && (isSel || isHover)) o = Math.max(o, isSel ? 0.55 : 0.32);
           if (faded) o = Math.min(o, 0.09);
