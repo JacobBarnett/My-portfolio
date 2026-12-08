@@ -6,11 +6,11 @@
 // is physical, and the gap only mixes once it is actually spinning.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { motorById, variant } from "./catalog.mjs";
+import { PUBLISHED_THERMAL, motorById, variant } from "./catalog.mjs";
 import { propByLabel } from "./shelf.mjs";
 import { solve } from "./bench.mjs";
 import { packVoltage } from "./motor.mjs";
-import { atAmbient, gapMixing, networkBinds, networkOf, stepNetwork } from "./network.mjs";
+import { atAmbient, checkAgainstRecording, gapMixing, networkBinds, networkOf, stepNetwork } from "./network.mjs";
 
 const MOTOR = motorById("2206.5");
 const SPEC = variant("2206.5", 1550);
@@ -111,4 +111,38 @@ test("no node travels without the assumptions behind it", () => {
   const text = net.assumes.join(" ");
   assert.ok(/liner|varnish/i.test(text), "the slot conductance must be declared");
   assert.ok(/Taylor|rotation/i.test(text), "the gap treatment must be declared");
+});
+
+test("the model is checked against Atlas's own recording, and runs hot", () => {
+  // Pinned because the comparison is a result, not a formality. The model
+  // predicts about twice the hottest temperature their camera recorded, and
+  // that over-prediction is reported on the page rather than tuned away.
+  const out = checkAgainstRecording();
+  assert.ok(out.modelled);
+  assert.ok(out.predicted_peak_c > out.measured_peak_c, "if this ever flips, the page's text is wrong");
+  assert.ok(out.ratio > 1.5 && out.ratio < 2.6, `ratio drifted to ${out.ratio.toFixed(2)}`);
+  assert.ok(out.assumes.length > 0);
+});
+
+test("better winding coupling cannot close the gap on its own", () => {
+  // The slot conductance is the weakest input, so the obvious objection is
+  // that it alone explains the error. It does not: weld the winding to the
+  // stator and the peak still lands above what the camera saw.
+  const loose = checkAgainstRecording({ slot_multiplier: 1 });
+  const welded = checkAgainstRecording({ slot_multiplier: 200 });
+  assert.ok(welded.predicted_peak_c < loose.predicted_peak_c, "more coupling must cool the winding");
+  assert.ok(
+    welded.predicted_peak_c > 200,
+    `even welded it should stay above the 198.5 C surface reading, got ${welded.predicted_peak_c.toFixed(0)}`,
+  );
+});
+
+test("the recording is carried with the caveats that make it usable", () => {
+  assert.ok(PUBLISHED_THERMAL.samples.length >= 10);
+  assert.ok(PUBLISHED_THERMAL.caveats.some((c) => /surface/i.test(c)), "a camera reads surfaces");
+  assert.ok(PUBLISHED_THERMAL.caveats.some((c) => /1100|not publish/i.test(c)));
+  // The idle plateau is not the test, and mistaking it for one would halve
+  // every rate derived from this curve.
+  const early = PUBLISHED_THERMAL.samples.filter((s) => s.t < 25);
+  assert.ok(early.every((s) => Math.abs(s.max_c - PUBLISHED_THERMAL.idle_max_c) < 1.5));
 });

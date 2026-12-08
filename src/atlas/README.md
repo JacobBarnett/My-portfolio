@@ -143,6 +143,33 @@ data supports, and the part is the network's, because that is what the failure s
 Three interface conductances are estimates, named in the source, and the slot figure is
 the one that sets how hot the winding reads. A thermocouple in a slot closes it.
 
+## Check four: their infrared recording
+
+Atlas published a thermal video with the article. It is the only measurement anywhere of
+the thing this project spends its time predicting, so the four node model is pointed at
+it with nothing tuned to it.
+
+Read off the camera overlay across 66.87 seconds: the scene is flat at 37.5 °C for the
+first thirty seconds, then 39.2, 57.0, 87.2, 151.1 and a peak of **198.5 °C** at T+51.5,
+which is about twenty one seconds into a 27.19 second run and inside the window the
+article says full command was held. Ambient reads 20 °C throughout. The samples live in
+`PUBLISHED_THERMAL` in `catalog.mjs`.
+
+**The model loses this one.** It predicts a peak winding near 410 °C, roughly twice the
+hottest pixel in the recording.
+
+What keeps that from being a straight refutation: a camera reads surfaces, so the winding
+really was hotter than 198.5 °C, and the melted insulation puts it past 180. The current
+profile fed to the check is also a staircase inferred from one sentence of the article
+rather than a log.
+
+What it does establish is that the slot conductance is too low. It is the weakest input
+in the model and the measurement says so. Raising it alone does not close the gap either:
+weld the winding thermally to the stator and the peak still lands near 230 °C, so there
+is more wrong than that one number. `checkAgainstRecording` runs the comparison and two
+tests pin it, including one that fails if the over-prediction ever quietly becomes an
+agreement.
+
 ## The thermal view
 
 Atlas recorded thermal video of the 3115 run and
@@ -193,7 +220,7 @@ not compute, the suite fails.
 | `ui/Actuator.jsx` | A quasi-direct-drive joint in longitudinal section |
 
 ```bash
-npm run test:atlas    # 182 tests
+npm run test:atlas    # 185 tests
 ```
 
 ## The motor on the page

@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { MOTORS, PUBLISHED_RUN, motorById, variant } from "./atlas/catalog.mjs";
+import { MOTORS, PUBLISHED_RUN, PUBLISHED_THERMAL, motorById, variant } from "./atlas/catalog.mjs";
 import { validatePublishedRun } from "./atlas/validate.mjs";
 import { design } from "./atlas/designer.mjs";
 import { sweepThrottle } from "./atlas/bench.mjs";
@@ -31,6 +31,7 @@ import {
 import { adiabaticRise, riseAt, thermalBudget, timeConstant } from "./atlas/thermal.mjs";
 import { KGF_N } from "./atlas/prop.mjs";
 import { ironbowCss, thermalScale } from "./atlas/thermography.mjs";
+import { checkAgainstRecording } from "./atlas/network.mjs";
 import {
   LimitChart,
   MissionChart,
@@ -52,7 +53,7 @@ const pct0 = (v) => `${Math.round(v * 100)}%`;
 const int = (v) => Math.round(v).toLocaleString();
 
 /** A test in anatomy.node-test.mjs fails if this drifts from the real count. */
-const TEST_COUNT = 182;
+const TEST_COUNT = 185;
 
 /* How well a frame cools a motor, as the three decisions somebody actually
  * makes. The bench figure used everywhere else on this page is the first one,
@@ -200,6 +201,7 @@ export default function AtlasBench() {
   const joint = useMemo(() => ratioCrossover({ ...jointArgs, hA: JOINT_hA }), [jointArgs]);
   const gear = useMemo(() => planetary(jointArgs.motor), [jointArgs]);
   const jointCloses = useMemo(() => closingConductance(jointArgs), [jointArgs]);
+  const recordingCheck = useMemo(() => checkAgainstRecording(), []);
 
   // The sample the flight clock is sitting on. The trace is the mission
   // model's own output, so pressing play reads the model rather than
@@ -772,6 +774,42 @@ export default function AtlasBench() {
             arithmetic is why I trust the rest of it.
           </p>
         </Detail>
+
+        <h3 className="ab-h3">Check four: your infrared recording, where the model loses</h3>
+        <p className="ab-p">
+          You published a thermal video with that article, and it is the only measurement
+          anywhere of the thing this page spends its time predicting. Read off the camera
+          overlay, the scene sits at {PUBLISHED_THERMAL.idle_max_c}&nbsp;&deg;C for thirty
+          seconds, then climbs 39, 57, 87, 151 and peaks at{" "}
+          <b>{PUBLISHED_THERMAL.peak_max_c}&nbsp;&deg;C</b> about twenty one seconds into the
+          run, which is inside the window you say full command was held. Ambient is{" "}
+          {PUBLISHED_THERMAL.ambient_c}&nbsp;&deg;C throughout.
+        </p>
+        <p className="ab-p">
+          My four node model, pointed at that run with nothing tuned to it, predicts a peak
+          winding of about <b>{Math.round(recordingCheck.predicted_peak_c)}&nbsp;&deg;C</b>.
+          That is roughly {recordingCheck.ratio.toFixed(1)} times the hottest pixel you
+          recorded, and I would rather show you that than bury it.
+        </p>
+        <p className="ab-p">
+          Two things stop it being a straight refutation, and one of them is a genuine
+          problem. A camera reads surfaces, so the winding really was hotter than{" "}
+          {PUBLISHED_THERMAL.peak_max_c}&nbsp;&deg;C, and the insulation melting puts it past
+          180. The current profile I feed it is also a staircase inferred from one sentence
+          of your article rather than a log. But the gap is too large for that alone, and
+          raising the one conductance that could explain it does not close it either: weld
+          the winding thermally to the stator and the peak still lands near 230. So the slot
+          conductance I assumed is too low, your measurement is what says so, and that
+          figure is the first thing I would want a thermocouple on.
+        </p>
+        <p className="ab-p ab-dim">
+          Figures read off the overlay of{" "}
+          <a href={PUBLISHED_THERMAL.source} target="_blank" rel="noreferrer">
+            your recording
+          </a>
+          , {PUBLISHED_THERMAL.recorded}, emissivity {PUBLISHED_THERMAL.emissivity} at{" "}
+          {PUBLISHED_THERMAL.distance_m}&nbsp;m.
+        </p>
 
         <Assumptions items={check.caveats.concat(check.checks.voltage.assumes)} />
       </section>

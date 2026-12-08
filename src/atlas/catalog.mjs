@@ -165,6 +165,63 @@ export const PUBLISHED_RUN = {
   ],
 };
 
+/**
+ * The thermal recording Atlas published with that run, read off the camera's
+ * own overlay.
+ *
+ * Their article links an infrared video of the 3115 test. These are the
+ * figures its heads-up display prints, sampled across the 66.87 seconds of
+ * footage: scene maximum, scene centre and scene minimum, in Celsius, with
+ * the camera's own elapsed clock.
+ *
+ * Two things about it matter before anybody compares a model to it.
+ *
+ * It is a surface measurement. A thermal camera sees the outside of things,
+ * so the hottest pixel is a lead or a casing, never the winding inside. The
+ * winding was hotter than any number here.
+ *
+ * And the run does not start when the recording does. The scene sits at
+ * 37.5 C for the first thirty seconds, which is the motor warm from handling
+ * and nothing more. Power begins around T+30, which puts the 198.5 C peak at
+ * roughly 21 seconds into a 27.19 second run, inside the window their
+ * article says full command was held.
+ */
+export const PUBLISHED_THERMAL = {
+  source: "https://atlasmotion.com/media/thermal-test",
+  recorded: "2026-08-27",
+  motor: "3115",
+  emissivity: 0.97,
+  distance_m: 1.5,
+  duration_s: 66.87,
+  /** The scene is flat at this until power starts; it is not the test. */
+  idle_max_c: 37.5,
+  /** Where the run appears to begin in the recording. */
+  power_from_s: 30,
+  ambient_c: 20,
+  peak_max_c: 198.5,
+  peak_at_s: 51.47,
+  samples: [
+    { t: 0.01, max_c: 37.8, centre_c: 29.5, min_c: 20.0 },
+    { t: 10.31, max_c: 37.7, centre_c: 29.1, min_c: 20.0 },
+    { t: 20.59, max_c: 37.5, centre_c: 29.0, min_c: 19.9 },
+    { t: 25.71, max_c: 37.0, centre_c: 27.1, min_c: 20.0 },
+    { t: 30.82, max_c: 39.2, centre_c: 27.1, min_c: 20.1 },
+    { t: 36.05, max_c: 57.0, centre_c: 27.4, min_c: 20.0 },
+    { t: 41.18, max_c: 87.2, centre_c: 30.1, min_c: 20.0 },
+    { t: 46.29, max_c: 151.1, centre_c: 34.0, min_c: 20.0 },
+    { t: 51.47, max_c: 198.5, centre_c: 44.3, min_c: 18.3 },
+    { t: 56.58, max_c: 166.3, centre_c: 44.7, min_c: 18.6 },
+    { t: 61.80, max_c: 148.4, centre_c: 46.3, min_c: 18.2 },
+    { t: 66.80, max_c: 137.6, centre_c: 46.0, min_c: 18.4 },
+  ],
+  caveats: [
+    "A camera reads surfaces, so the winding was hotter than the hottest pixel here.",
+    "The scene is flat at 37.5 C for the first thirty seconds; power starts around T+30.",
+    "Emissivity is the camera's 0.97 setting, not a measured property of the parts.",
+    "The tested motor is the 1100 Kv variant, whose constants Atlas does not publish.",
+  ],
+};
+
 /** Look up one frame size. */
 export const motorById = (id) => MOTORS.find((m) => m.id === id) ?? null;
 

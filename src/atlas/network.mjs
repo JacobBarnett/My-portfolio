@@ -32,6 +32,7 @@
 
 import { SPECIFIC_HEAT } from "./thermal.mjs";
 import { geometryOf } from "./anatomy.mjs";
+import { PUBLISHED_RUN, PUBLISHED_THERMAL, motorById } from "./catalog.mjs";
 
 /** Thermal conductivity, W/(m·K). Textbook values for the materials named. */
 const K = {
@@ -182,5 +183,74 @@ export function networkBinds(T, motor) {
     winding_frac: w,
     magnet_frac: m,
     spread_c: T.windings - T.bell,
+  };
+}
+
+/**
+ * The network, pointed at Atlas's own infrared recording of the run.
+ *
+ * This is a check and not a calibration. Nothing above is tuned to the
+ * figures below; the conductances come from geometry and the constants are
+ * textbook, and then the result is compared with what their camera saw.
+ *
+ * The honest outcome is that it does not agree. The model runs about twice
+ * as hot as the hottest pixel they recorded, and raising the one conductance
+ * that could explain it does not close the gap either: with the winding
+ * welded thermally to the stator the peak still lands near 230 C against a
+ * measured 198.5 C.
+ *
+ * Two things keep that from being a refutation. A camera reads surfaces, so
+ * the winding really was hotter than 198.5 C, and the insulation melting
+ * says it passed 180 C. And the current profile here is a staircase inferred
+ * from one sentence in their article, not a log. What the comparison does
+ * establish is that the slot conductance assumed above is far too low, which
+ * is exactly the figure flagged as the weakest input.
+ */
+export function checkAgainstRecording({ slot_multiplier = 1, hA = 0.6 } = {}) {
+  const motor = motorById(PUBLISHED_THERMAL.motor);
+  const measured = PUBLISHED_THERMAL;
+  const R_ohm = motor.variants.find((v) => v.rm_ohm != null)?.rm_ohm ?? null;
+  if (R_ohm == null) return { modelled: false };
+
+  const base = networkOf(motor, PUBLISHED_RUN.peak_rpm);
+  const net = { ...base, g_wind_stator: base.g_wind_stator * slot_multiplier };
+  const amb = measured.ambient_c;
+  const A = PUBLISHED_RUN.full_command_from_s;
+  const B = PUBLISHED_RUN.full_command_to_s;
+
+  // A staircase inferred from "stepped from 25% to 100%", with full command
+  // held over the window their article names. Current on a propeller follows
+  // throttle squared, because torque follows speed squared.
+  const throttle = (t) => {
+    if (t >= A && t <= B) return 1;
+    if (t > B) return 0;
+    return [0.25, 0.5, 0.75][Math.min(2, Math.floor(t / (A / 3)))];
+  };
+
+  let T = atAmbient(amb);
+  let peak = amb;
+  let peak_at = 0;
+  const dt = 1 / 240;
+  for (let t = 0; t < measured.duration_s; t += dt) {
+    const I = PUBLISHED_RUN.peak_current_a * Math.pow(throttle(t), 2);
+    const copper_w = I * I * R_ohm;
+    T = stepNetwork(T, { net, copper_w, iron_w: copper_w * 0.06, ambient_c: amb, hA, dt_s: dt });
+    if (T.windings > peak) {
+      peak = T.windings;
+      peak_at = t;
+    }
+  }
+  return {
+    modelled: true,
+    predicted_peak_c: peak,
+    predicted_at_s: peak_at,
+    measured_peak_c: measured.peak_max_c,
+    ratio: peak / measured.peak_max_c,
+    note: "The measurement is a surface; the winding was hotter than it.",
+    assumes: [
+      ...net.assumes,
+      "Current follows throttle squared on a propeller load, stepped the way the article describes.",
+      `Winding resistance is the catalogued ${R_ohm} ohm, though the tested variant's constants are not published.`,
+    ],
   };
 }
