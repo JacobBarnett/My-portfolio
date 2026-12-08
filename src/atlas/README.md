@@ -108,6 +108,29 @@ The design search surfaces this directly: a 2206.5 asked for 900 g on a 7-inch p
 draws **18.3 A, inside the 23 A rating**, and still cooks. There is a test for exactly that
 case.
 
+## The thermal view
+
+Atlas recorded thermal video of the 3115 run and
+[published it](https://atlasmotion.com/media/thermal-test) with the article. So the live
+motor has a thermal camera mode, and the interesting thing about it is what it refuses to
+draw.
+
+`thermal.mjs` is a lumped single-mass model: the winding, stator, magnets and bell are one
+node at one temperature. A real camera of the same motor shows a gradient. The honest
+rendering of a one-node model is therefore **flat** — every assembly comes out the same
+colour, the corner readout prints the same number for max, min and centre, and the frame
+says `LUMPED MODEL · NOT A MEASUREMENT`.
+
+Giving it a plausible-looking gradient would have been three lines of shader and the only
+invented thing on the page. It is also the one lie Atlas is specifically equipped to catch,
+since they have the real footage. So the view states the direction the real gradient runs
+(windings, stator, magnets, bell) in words, without numbers on it, and links their
+recording as the measurement that would replace the flat colour with a field.
+
+The palette and scale live in `thermography.mjs` with their own tests, including one that
+asserts max and min are equal, so the moment the picture gains a spread that the model did
+not compute, the suite fails.
+
 ## Layout
 
 | File | What it holds |
@@ -123,17 +146,18 @@ case.
 | `limits.mjs` | Which limit binds first, and the throttle band between them |
 | `mission.mjs` | One motor flying a real profile, and what the payload ceiling costs |
 | `joint.mjs` | The same motor held at zero speed, and the gear ratio heat demands |
+| `thermography.mjs` | The ironbow palette and the scale, and what a one-node model may draw |
 | `independent.node-test.mjs` | Every headline figure re-derived in closed form, importing only the catalogue |
 | `anatomy.mjs` | The nine assemblies: published dimensions, and the derived split |
 | `ui/Charts.jsx` | Hand-authored SVG, no charting library |
 | `ui/Motor3D.jsx` | The motor, built from `anatomy.mjs`, pickable and exploding |
-| `ui/LiveRun.jsx` | Run it until it fails; take it apart |
+| `ui/LiveRun.jsx` | Run it until it fails; take it apart; see it as a thermal camera |
 | `ui/MotorLineup.jsx` | All three frames in one scene, at true relative scale |
 | `ui/Airframe.jsx` | The aircraft in plan view, drawn from the layout it derives |
 | `ui/Actuator.jsx` | A quasi-direct-drive joint in longitudinal section |
 
 ```bash
-npm run test:atlas    # 159 tests
+npm run test:atlas    # 171 tests
 ```
 
 ## The motor on the page

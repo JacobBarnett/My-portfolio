@@ -14,11 +14,12 @@
 // seconds of someone's attention.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motorById, variant } from "../catalog.mjs";
+import { PUBLISHED_RUN, motorById, variant } from "../catalog.mjs";
 import { packVoltage } from "../motor.mjs";
 import { solve } from "../bench.mjs";
 import { propByLabel } from "../shelf.mjs";
 import { bindingLimit, stepTemperature } from "../thermal.mjs";
+import { FIELD_LIMITS, ironbowCss, ironbowGradient, readout, thermalScale } from "../thermography.mjs";
 import Motor3D, { SPIN_DIVISOR, partSpecs } from "./Motor3D.jsx";
 
 const AMBIENT_C = 25;
@@ -35,6 +36,7 @@ export default function LiveRun() {
   const [state, setState] = useState({ elapsed: 0, rise: 0, failed: false });
   const [exploded, setExploded] = useState(false);
   const [picked, setPicked] = useState(null);
+  const [thermal, setThermal] = useState(false);
 
   const entry = motorById(DEFAULT.motor);
   const spec = variant(DEFAULT.motor, DEFAULT.kv);
@@ -106,6 +108,9 @@ export default function LiveRun() {
 
   const tempC = AMBIENT_C + state.rise;
   const frac = Math.max(0, Math.min(1, state.rise / limit.headroom_c));
+  const scale = useMemo(() => thermalScale(entry, AMBIENT_C), [entry]);
+  const cam = readout(tempC, scale);
+  const bar = useMemo(() => ironbowGradient(), []);
   const liveRpm = running && !state.failed ? point.rpm : 0;
 
   return (
@@ -115,18 +120,32 @@ export default function LiveRun() {
           motor={entry}
           rpm={liveRpm}
           heat={frac}
+          thermal={thermal}
+          tempC={tempC}
+          ambientC={AMBIENT_C}
           exploded={exploded}
           selected={picked}
           onPick={setPicked}
           onExplode={explode}
         />
-        <div className={`ab-run-badge ${state.failed ? "ab-hide" : ""}`}>
+        {thermal && (
+          <ThermalHud
+            cam={cam}
+            scale={scale}
+            bar={bar}
+            ambient={AMBIENT_C}
+            elapsed={state.elapsed}
+          />
+        )}
+        <div className={`ab-run-badge ${state.failed || thermal ? "ab-hide" : ""}`}>
           Atlas Pathfinder {entry.id} &middot; {DEFAULT.kv} Kv &middot; {prop.label} &middot;{" "}
           {DEFAULT.cells}S
         </div>
-        <div className="ab-m3d-hint" aria-hidden="true">
-          {exploded ? "Drag to turn · click a part" : "Click the motor to take it apart"}
-        </div>
+        {!thermal && (
+          <div className="ab-m3d-hint" aria-hidden="true">
+            {exploded ? "Drag to turn · click a part" : "Click the motor to take it apart"}
+          </div>
+        )}
         {state.failed && (
           <div className="ab-run-dead" role="status">
             <b>Magnets at {limit.limit_c}&deg;C</b>
@@ -194,6 +213,14 @@ export default function LiveRun() {
             >
               {state.failed ? "Reset" : running ? "Stop" : "Run"}
             </button>
+            <button
+              type="button"
+              className={`ab-run-thermal ${thermal ? "on" : ""}`}
+              aria-pressed={thermal}
+              onClick={() => setThermal((v) => !v)}
+            >
+              Thermal camera
+            </button>
             <div className="ab-run-speed" role="group" aria-label="Clock speed">
               {SPEEDS.map((s) => (
                 <button
@@ -216,6 +243,19 @@ export default function LiveRun() {
           bearings you name. There&rsquo;s no model file anywhere in this project. Edit the
           catalogue entry and the geometry edits itself.
         </p>
+        {thermal && (
+          <p className="ab-run-note ab-run-note-warn">
+            <b>This picture is flat on purpose.</b> {FIELD_LIMITS.reason}{" "}
+            {FIELD_LIMITS.real_note} {FIELD_LIMITS.surface_note} You already have the real
+            thing:{" "}
+            <a href={PUBLISHED_RUN.thermal_recording} target="_blank" rel="noreferrer">
+              the thermal recording you published with the 3115 run
+            </a>{" "}
+            is the measurement this view is missing. A camera pointed at a bench is all it
+            would take to replace the flat colour with a field, and the code already has
+            somewhere for that data to land.
+          </p>
+        )}
         <p className="ab-run-note">
           The speed and the heat are the model&rsquo;s too. The bell turns at the RPM the solver
           found and the windings follow the thermal ODE. Two things are scaled to make this
@@ -278,6 +318,70 @@ function Read({ label, value, unit, bad = false }) {
         {value}
         <span>{unit}</span>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The corner readout a thermal camera prints.
+ *
+ * Max, min and centre are all the same number here, and that is the finding
+ * rather than a placeholder: a lumped model has one node. Emissivity and
+ * standoff distance, which a real camera also prints, are left off, because
+ * those are settings that change a measurement and nothing in this frame is
+ * a measurement.
+ */
+function ThermalHud({ cam, scale, bar, ambient, elapsed }) {
+  const marks = [
+    { c: scale.winding_c, label: `${scale.winding_c} winding` },
+    { c: scale.magnet_c, label: `${scale.magnet_c} magnet` },
+  ];
+  return (
+    <div className="ab-therm" aria-hidden="true">
+      <div className="ab-therm-readout">
+        <div className={`ab-therm-row ${cam.at_limit ? "ab-hot" : ""}`}>
+          <span>Max</span>
+          <b>{cam.max_c.toFixed(1)}</b>
+        </div>
+        <div className="ab-therm-row">
+          <span>Cen</span>
+          <b>{cam.centre_c.toFixed(1)}</b>
+        </div>
+        <div className="ab-therm-row">
+          <span>Min</span>
+          <b>{cam.min_c.toFixed(1)}</b>
+        </div>
+        <div className="ab-therm-unit">&deg;C</div>
+      </div>
+
+      <div className="ab-therm-scale">
+        <span className="ab-therm-top">{Math.round(scale.max_c)}</span>
+        <div className="ab-therm-bar" style={{ background: bar }}>
+          {marks.map((m) => (
+            <span
+              key={m.c}
+              className="ab-therm-mark"
+              style={{ bottom: `${scale.at(m.c) * 100}%` }}
+            >
+              {m.label}
+            </span>
+          ))}
+          <span
+            className="ab-therm-cursor"
+            style={{
+              bottom: `${cam.fraction * 100}%`,
+              borderColor: ironbowCss(cam.fraction),
+            }}
+          />
+        </div>
+        <span className="ab-therm-bot">{Math.round(ambient)}</span>
+      </div>
+
+      <div className="ab-therm-foot">
+        <span>LUMPED MODEL &middot; NOT A MEASUREMENT</span>
+        <span>{elapsed.toFixed(1)}s</span>
+      </div>
+      <div className="ab-therm-spread">Max minus min 0.0&deg;C: the model has one node</div>
     </div>
   );
 }

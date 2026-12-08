@@ -50,7 +50,7 @@ const pct0 = (v) => `${Math.round(v * 100)}%`;
 const int = (v) => Math.round(v).toLocaleString();
 
 /** A test in anatomy.node-test.mjs fails if this drifts from the real count. */
-const TEST_COUNT = 159;
+const TEST_COUNT = 171;
 
 /* How well a frame cools a motor, as the three decisions somebody actually
  * makes. The bench figure used everywhere else on this page is the first one,
@@ -275,6 +275,13 @@ export default function AtlasBench() {
             against your own test run. Press Run.
           </span>
         </h1>
+        <p className="ab-hello">
+          I&rsquo;m Jacob Barnett, a software engineer about forty minutes up the 405 from
+          you. I am not a motor engineer. I read your spec page on 30 November and this
+          seemed like a better introduction than a cover letter, so I built you something
+          instead. Everything below runs in this tab, and every number on it traces back to
+          a figure you published.
+        </p>
         <p className="ab-by">
           Jacob Barnett &middot; Yorba Linda, CA &middot;{" "}
           <a href="https://github.com/JacobBarnett/My-portfolio/tree/main/src/atlas">
@@ -817,20 +824,62 @@ export default function AtlasBench() {
       <section className="ab-sec ab-why" id="contact">
         <h2>Who built this</h2>
         <p className="ab-p">
-          I&rsquo;m Jacob Barnett, a software engineer in Yorba Linda. Right now I&rsquo;m
-          under contract on a live production Rails app. What I build on my own is mostly
-          simulation: a physics engine in Rust that runs in a browser tab, a fleet of
-          self-driving cars crossing Los Angeles, a Tesla configurator that builds each car
-          from its dimension table instead of loading a model file. That last one is the
-          trick I pointed at your motor.
+          I&rsquo;m Jacob Barnett. Thank you for scrolling this far. I know roughly what a
+          cold application is worth in attention, so I will use the rest of it on the part
+          that isn&rsquo;t visible from the charts.
         </p>
         <p className="ab-p">
-          There are {TEST_COUNT} tests behind this page and they&rsquo;re the part I&rsquo;d
-          look at first. Every number it gives you comes with the assumptions behind it.
+          What this page does is on the surface: it models the motors you publish constants
+          for, solves where each one meets a propeller, and answers the question the
+          datasheet leaves open, which is which limit arrives first and how long you have
+          before it does.
         </p>
         <p className="ab-p">
-          I&rsquo;m about an hour from Long Beach and I&rsquo;d like to come talk.
+          What it does underneath is the part I&rsquo;d rather be judged on, because that
+          part is the same whatever the subject is.
         </p>
+        <p className="ab-p">
+          <b>Nothing here is fitted to your data.</b> The model is built from your catalogue
+          alone and only then pointed at your test run. That ordering is the whole thing: a
+          model tuned until it agrees with a measurement has not been checked by it. The
+          3.4% is a result rather than a target, and the figure of merit is derived out of
+          your numbers instead of assumed into them.
+        </p>
+        <p className="ab-p">
+          <b>There are no model files.</b> The motor you just took apart is generated from
+          your dimension table, so changing a number in the catalogue changes the drawing.
+          The airframe and the actuator are drawn the same way, from the same source.
+        </p>
+        <p className="ab-p">
+          <b>Every figure carries its assumptions,</b> and a test fails if any of them is
+          empty. Where you publish a Kv and no constants, the entry stays null and the
+          design search skips it rather than borrowing the next variant&rsquo;s numbers. The
+          section admitting where this model is wrong is there because a model whose error
+          you cannot see is not one you can build on. And the thermal view is flat on
+          purpose: a gradient would have looked better and I would have had to invent it.
+        </p>
+        <p className="ab-p">
+          The rest of what I do is next door to this. I&rsquo;m under contract on a
+          production Rails app, and on my own time I build simulation: a physics engine in
+          Rust that runs in a browser tab, a fleet of self-driving cars crossing Los
+          Angeles, a car configurator that builds each model out of its dimension table
+          instead of loading a mesh. That last trick is the one I pointed at your motor.
+        </p>
+        <p className="ab-p">
+          As for why you specifically: you build the part of autonomy that has to physically
+          exist and survive its own heat. Software sitting in front of that has to be
+          correct in a way most software never has to be. A figure that is quietly 20%
+          optimistic here does not throw an exception. It demagnetises a rotor, the aircraft
+          lands fine, and nobody ever finds out. That failure, the one that doesn&rsquo;t
+          announce itself, is the most interesting problem I know of in software, and it is
+          why this page is built around a limit instead of around a feature.
+        </p>
+        <p className="ab-p">
+          So: I&rsquo;d like to come talk, and I&rsquo;d like you to tell me where the model
+          is wrong. There are {TEST_COUNT} tests behind it and they&rsquo;re the first thing
+          I&rsquo;d look at in someone else&rsquo;s work.
+        </p>
+        <p className="ab-sign">Jacob Barnett</p>
         <p className="ab-p ab-cta">
           <a href="mailto:jakebarnett2000@gmail.com">jakebarnett2000@gmail.com</a>
           <span className="ab-dim"> &middot; </span>

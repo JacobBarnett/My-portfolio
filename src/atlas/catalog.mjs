@@ -141,6 +141,10 @@ export const MOTORS = [
 export const PUBLISHED_RUN = {
   source: "https://atlasmotion.com/writing/atlas-testing/",
   dated: "2026-09-15",
+  // Atlas recorded thermal video of this run and published it. It is the one
+  // measurement that would replace the flat colour in the thermal view with a
+  // real field, so it is cited where that view is, not buried in a footnote.
+  thermal_recording: "https://atlasmotion.com/media/thermal-test",
   motor: "3115",
   kv: 1100,
   propeller: { diameter_in: 10, pitch_in: 5, blades: 3 },

@@ -10,17 +10,23 @@
  * the same hue by construction and not by coincidence. */
 
 .ab {
-  --plane: #0d0d0d;
-  --surface: #141617;
-  --raised: #1a1c1d;
-  --line: #26292b;
-  --hair: #1f2223;
+  /* Neutrals and accent read off atlasmotion.com's own stylesheet
+     (--color-dark-black, --color-black, --color-dark-grey-2, --color-dark-grey,
+     --color-warm-white, --color-grey, --color-thesis-grey, --color-primary), so
+     this page sits next to their site instead of near it. Their display face is
+     SuisseIntl, which is licensed, so the type here stays on a neutral
+     grotesque rather than helping itself to the font files. */
+  --plane: #121211;
+  --surface: #181818;
+  --raised: #212121;
+  --line: #292929;
+  --hair: #212121;
 
-  --ink: #f0efec;
-  --ink-2: #c3c2b7;
-  --ink-3: #898781;
+  --ink: #fffde0;
+  --ink-2: #c0c0c0;
+  --ink-3: #999999;
 
-  --blue: #3987e5;
+  --blue: #f65893;
   --orange: #d95926;
   --aqua: #199e70;
   --critical: #d03b3b;
@@ -100,11 +106,30 @@
   margin: 0 0 1.1rem;
 }
 
+/* The one place on the page where a person speaks before the instruments do.
+   Set in the body face rather than the mono, so it reads as a voice and not
+   as another readout. */
+.ab-hello {
+  font-size: 1.02rem;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 58ch;
+  margin: 0 0 1.4rem;
+  padding-left: 0.95rem;
+  border-left: 2px solid var(--blue);
+}
+
 .ab-by {
   font-family: var(--mono);
   font-size: 0.8rem;
   color: var(--ink-3);
   margin: 0;
+}
+
+.ab-sign {
+  font-size: 1.02rem;
+  color: var(--ink);
+  margin: 1.4rem 0 0;
 }
 
 /* ──────────────────────────────── sections ───────────────────────────── */
@@ -847,8 +872,10 @@
   font-size: 0.8rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #06220a;
-  background: var(--good);
+  /* Atlas's own primary. The green this used to be was the loudest thing on
+     the page and belonged to no palette on their site. */
+  color: #2a0512;
+  background: var(--blue);
   border: 0;
   border-radius: 5px;
   padding: 0.6rem 1rem;
@@ -1530,4 +1557,292 @@
     padding-left: 0;
     padding-top: 0.5rem;
   }
+}
+
+/* ── thermal camera view ──────────────────────────────────────────────
+   The readout is deliberately styled like the corner of a camera frame,
+   because that is the comparison being invited: Atlas has real thermal
+   footage of this motor. Everything in it is a figure out of the model, and
+   the footer says so in the frame rather than in a caption underneath. */
+
+.ab-run-thermal {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+  background: #15181a;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0.34rem 0.6rem;
+  cursor: pointer;
+  transition: color 120ms linear, border-color 120ms linear, background 120ms linear;
+}
+.ab-run-thermal:hover { color: var(--ink-2); border-color: var(--ink-3); }
+.ab-run-thermal.on {
+  color: #0b0c0e;
+  background: #fbb900;
+  border-color: #fbb900;
+}
+
+.ab-therm {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  color: #fdee88;
+}
+
+.ab-therm-readout {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.05rem 0.5rem;
+  background: rgba(8, 6, 14, 0.66);
+  border: 1px solid rgba(253, 238, 136, 0.28);
+  border-radius: 3px;
+  padding: 0.35rem 0.5rem;
+}
+.ab-therm-row { display: contents; }
+.ab-therm-row span { color: rgba(253, 238, 136, 0.62); }
+.ab-therm-row b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.ab-therm-row.ab-hot b { color: #fff; }
+.ab-therm-unit {
+  grid-column: 1 / -1;
+  text-align: right;
+  color: rgba(253, 238, 136, 0.5);
+  font-size: 0.62rem;
+}
+
+.ab-therm-scale {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  bottom: 2.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3rem;
+}
+.ab-therm-top,
+.ab-therm-bot { color: rgba(253, 238, 136, 0.62); font-size: 0.62rem; }
+.ab-therm-bar {
+  position: relative;
+  flex: 1;
+  width: 0.55rem;
+  border: 1px solid rgba(253, 238, 136, 0.28);
+  border-radius: 2px;
+}
+.ab-therm-mark {
+  position: absolute;
+  right: calc(100% + 0.35rem);
+  transform: translateY(50%);
+  white-space: nowrap;
+  font-size: 0.6rem;
+  color: rgba(253, 238, 136, 0.78);
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+}
+.ab-therm-mark::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + 0.1rem);
+  top: 50%;
+  width: 0.3rem;
+  height: 1px;
+  background: rgba(253, 238, 136, 0.6);
+}
+.ab-therm-cursor {
+  position: absolute;
+  left: -0.18rem;
+  right: -0.18rem;
+  height: 0;
+  transform: translateY(50%);
+  border-top: 2px solid;
+  box-shadow: 0 0 5px rgba(0, 0, 0, 0.8);
+}
+
+.ab-therm-foot {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: rgba(253, 238, 136, 0.62);
+}
+.ab-therm-spread {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 1.65rem;
+  font-size: 0.6rem;
+  color: rgba(253, 238, 136, 0.5);
+}
+
+.ab-run-note-warn {
+  border-left: 2px solid #fbb900;
+  padding-left: 0.7rem;
+}
+
+@media (max-width: 720px) {
+  .ab-therm-readout { top: 0.5rem; left: 0.5rem; padding: 0.28rem 0.4rem; font-size: 0.64rem; }
+  .ab-therm-scale { top: 0.5rem; right: 0.5rem; bottom: 2.1rem; }
+  .ab-therm-mark { font-size: 0.55rem; }
+  .ab-therm-spread { display: none; }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   Atlas layout system
+
+   Read off atlasmotion.com's own stylesheet rather than eyeballed. Their
+   page is a 12 column grid (--grid-columns: 12) laid out against a
+   --screen-unit of 100vw/1440, with rules drawn in warm white at low alpha
+   (rgba(238,232,232,.16)) and square corners throughout.
+
+   Three things separate their page from a generic dark dashboard, and all
+   three are structural rather than colour:
+
+     the column grid is visible,
+     the type has real scale contrast instead of four sizes within 0.6rem
+       of each other,
+     and nothing is in a rounded box.
+
+   Their display face is SuisseIntl, which is licensed. The stack below is a
+   neutral grotesque that sits in the same genus without taking the files.
+   ══════════════════════════════════════════════════════════════════════ */
+
+.ab {
+  --rule: rgba(238, 232, 232, 0.14);
+  --rule-soft: rgba(238, 232, 232, 0.07);
+  --grid-columns: 12;
+  --shell: 76rem;
+  --line: rgba(238, 232, 232, 0.14);
+  --hair: rgba(238, 232, 232, 0.07);
+  font-family: "Helvetica Neue", Helvetica, Inter, var(--sans);
+  position: relative;
+}
+
+/* The column grid, fixed behind everything. This is the single most
+   recognisable thing about their site and it costs one element. */
+.ab::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  /* Aligned to the content shell, not to the viewport. Rules that run near
+     the column edges without landing on them is the thing that reads as
+     almost-right, which is worse than no grid at all. */
+  width: min(var(--shell), 100%);
+  pointer-events: none;
+  z-index: 0;
+  background-image: linear-gradient(to right, var(--rule-soft) 1px, transparent 1px);
+  background-size: calc(100% / 12) 100%;
+  /* The trailing rule, which a repeating background cannot place. */
+  border-right: 1px solid var(--rule-soft);
+}
+.ab > * { position: relative; z-index: 1; }
+
+@media (max-width: 860px) {
+  /* Twelve rules at phone width is hatching, not a grid. */
+  .ab::before { background-size: calc(100% / 4) 100%; }
+}
+
+/* Square. Every corner, like theirs. */
+.ab *, .ab *::before, .ab *::after { border-radius: 0; }
+
+/* ── scale contrast ─────────────────────────────────────────────────── */
+
+.ab-hero {
+  max-width: var(--shell);
+  padding: 7rem 2rem 3rem;
+  border-bottom: 1px solid var(--rule);
+}
+.ab-hero h1 {
+  font-size: clamp(2.9rem, 8.4vw, 6rem);
+  line-height: 0.94;
+  letter-spacing: -0.045em;
+  font-weight: 500;
+  margin: 0 0 1.8rem;
+}
+.ab-hero h1 span {
+  font-size: clamp(1.05rem, 2.1vw, 1.45rem);
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  font-weight: 400;
+  margin-top: 1.9rem;
+  max-width: 40ch;
+}
+.ab-eyebrow {
+  font-size: 0.7rem;
+  letter-spacing: 0.22em;
+  margin: 0 0 2.2rem;
+  color: var(--ink-2);
+}
+
+.ab-sec {
+  max-width: var(--shell);
+  padding: 6.5rem 2rem 0;
+}
+
+/* Numbered, the way their process section is. The counter lives on the
+   heading, so a section without one is simply not counted. */
+.ab { counter-reset: absec; }
+.ab-sec h2 {
+  counter-increment: absec;
+  font-size: clamp(1.9rem, 4.6vw, 3rem);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+  margin: 0 0 1.6rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--rule);
+}
+.ab-sec h2::before {
+  content: counter(absec, decimal-leading-zero);
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  color: var(--ink-3);
+  margin-bottom: 1.5rem;
+}
+
+.ab-nav {
+  max-width: var(--shell);
+  padding-left: 2rem;
+  padding-right: 2rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ab-foot {
+  max-width: var(--shell);
+  padding-left: 2rem;
+  padding-right: 2rem;
+  margin-top: 6rem;
+  border-top: 1px solid var(--rule);
+}
+
+.ab-hello {
+  border-left: 0;
+  padding-left: 0;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--rule);
+  max-width: 52ch;
+  font-size: 1.06rem;
+  margin-bottom: 2rem;
+}
+
+@media (max-width: 720px) {
+  .ab-hero { padding: 3.4rem 1.25rem 2rem; }
+  .ab-sec { padding: 3.6rem 1.25rem 0; }
+  .ab-nav, .ab-foot { padding-left: 1.25rem; padding-right: 1.25rem; }
+  .ab-sec h2 { padding-top: 1.1rem; }
+  .ab-sec h2::before { margin-bottom: 1rem; }
 }

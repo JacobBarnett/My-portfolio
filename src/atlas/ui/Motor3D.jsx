@@ -27,6 +27,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { bearingSpec, geometryOf, partSpecs } from "../anatomy.mjs";
+import { ironbow, thermalScale } from "../thermography.mjs";
 
 /** Real speed is unwatchable. 20,000 RPM at 60fps is a strobe, not a motor. */
 export const SPIN_DIVISOR = 220;
@@ -154,6 +155,13 @@ export function buildMotor(m) {
   };
   const mat = (key, options) => {
     const material = keep(new THREE.MeshStandardMaterial(options));
+    // What this part looks like cold, kept so the thermal view is a view and
+    // not a one-way change to the model.
+    material.userData.cold = {
+      color: material.color.getHex(),
+      metalness: material.metalness,
+      roughness: material.roughness,
+    };
     part(key).mats.push(material);
     return material;
   };
@@ -506,15 +514,27 @@ export function studio(renderer) {
   return out;
 }
 
-/** Key, rim and fill, shared so two scenes cannot drift apart. */
+/**
+ * Key, rim and fill, shared so two scenes cannot drift apart.
+ *
+ * Returns them, because the thermal view has to be able to switch them off.
+ * A standard material keeps a dielectric specular term even when its base
+ * colour is black, so a lit thermal frame picks up a faint sheen that follows
+ * the surface normal. That reads as shape, and in a false-colour image shape
+ * and temperature are the same channel: two faces of one part at one
+ * temperature would come out as two colours. Darkening the lights is not
+ * enough; they go to zero.
+ */
 export function light(scene) {
-  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+  scene.add(ambient);
   const key = new THREE.DirectionalLight(0xfff4e6, 1.5);
   key.position.set(40, 60, 45);
   scene.add(key);
   const rim = new THREE.DirectionalLight(0x9fc4ff, 1.1);
   rim.position.set(-50, 20, -40);
   scene.add(rim);
+  return [ambient, key, rim];
 }
 
 /** Hover labels, keyed the same as the part specs. */
@@ -535,6 +555,9 @@ const LABELS = {
  * @param {object} props.motor catalogue entry
  * @param {number} props.rpm solved shaft speed
  * @param {number} props.heat 0 at ambient, 1 at the binding limit
+ * @param {boolean} props.thermal render as a thermal camera would, flat
+ * @param {number} props.tempC the lump temperature, for the thermal palette
+ * @param {number} props.ambientC
  * @param {boolean} props.exploded assembly separated
  * @param {string|null} props.selected key of the part being inspected
  * @param {(key: string|null) => void} props.onPick
@@ -544,6 +567,9 @@ export default function Motor3D({
   motor,
   rpm = 0,
   heat = 0,
+  thermal = false,
+  tempC = 25,
+  ambientC = 25,
   exploded = false,
   selected = null,
   onPick = () => {},
@@ -551,8 +577,8 @@ export default function Motor3D({
 }) {
   const mountRef = useRef(null);
   const hoverRef = useRef(null);
-  const live = useRef({ rpm, heat, exploded, selected, hover: null });
-  live.current = { ...live.current, rpm, heat, exploded, selected };
+  const live = useRef({ rpm, heat, thermal, tempC, ambientC, exploded, selected, hover: null });
+  live.current = { ...live.current, rpm, heat, thermal, tempC, ambientC, exploded, selected };
   const handlers = useRef({ onPick, onExplode });
   handlers.current = { onPick, onExplode };
 
@@ -573,7 +599,8 @@ export default function Motor3D({
 
     const env = studio(renderer);
     scene.environment = env;
-    light(scene);
+    const lights = light(scene);
+    const lightLevels = lights.map((l) => l.intensity);
 
     const built = buildMotor(motor);
     // Sit it about its own middle so it turns on the spot.
@@ -720,6 +747,16 @@ export default function Motor3D({
 
     const hot = new THREE.Color(0xff4a1e);
     const highlight = new THREE.Color(HIGHLIGHT);
+    const thermalColor = new THREE.Color();
+    // The scene floor is the bottom of the same palette, so empty space in
+    // the frame reads as ambient rather than as a hole.
+    const bg = ironbow(0);
+    // Colour management is on, so a raw triple is read as linear and comes
+    // out lighter than the same values in CSS. The palette is sRGB, and
+    // saying so is what keeps the motor and the scale bar beside it the same
+    // colour: a test asserts they come from one function, and that is only
+    // true on screen if the conversion matches.
+    const thermalBg = new THREE.Color().setRGB(bg.r, bg.g, bg.b, THREE.SRGBColorSpace);
     let raf = 0;
     let last = performance.now();
     let angle = 0;
@@ -732,6 +769,7 @@ export default function Motor3D({
       last = now;
 
       const { rpm: r, heat: h, exploded: ex, selected: sel, hover } = live.current;
+      const { thermal: th, tempC: tc, ambientC: amb } = live.current;
 
       // Explode and reassemble, eased, so parts travel rather than teleport.
       explodeT += ((ex ? 1 : 0) - explodeT) * Math.min(1, dt * 5);
@@ -760,12 +798,47 @@ export default function Motor3D({
       // cursor or a finger it holds still so a part can be clicked.
       if (!drag.down && !hover && (ex || r === 0)) view.yaw += dt * 0.11;
 
+      // A thermal camera has no lighting and no reflections, so the studio
+      // comes off. Without this the bell keeps a specular highlight and the
+      // picture reads as a grey motor tinted orange rather than as a
+      // temperature.
+      if (scene.environment !== (th ? null : env)) scene.environment = th ? null : env;
+      const wantTone = th ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+      if (renderer.toneMapping !== wantTone) renderer.toneMapping = wantTone;
+      // With the lights out and a black base colour, every lit pixel is the
+      // emissive colour and nothing else, so the motor on screen is the exact
+      // palette entry the scale bar is drawn from.
+      for (let i = 0; i < lights.length; i++) {
+        const want = th ? 0 : lightLevels[i];
+        if (lights[i].intensity !== want) lights[i].intensity = want;
+      }
+      if (th) {
+        if (!scene.background) scene.background = thermalBg;
+      } else if (scene.background) {
+        scene.background = null;
+      }
+
+      // The lump, as a colour. One temperature for the whole motor, because
+      // the model holds one temperature for the whole motor: see
+      // `thermography.mjs` for why this is drawn flat rather than given a
+      // gradient it would have to invent.
+      if (th) {
+        const scale = thermalScale(motor, amb);
+        const c = ironbow(scale.at(tc));
+        thermalColor.setRGB(c.r, c.g, c.b, THREE.SRGBColorSpace);
+      }
+
       // The windings carry the copper loss, so the windings are what glows.
+      // In the thermal view they do not: they come out the same colour as
+      // everything else, which is the honest picture of a single-node model
+      // and is the whole reason that view is worth showing Atlas.
       const k = Math.max(0, Math.min(1, h));
       const windingBoost = hover === "windings" ? 0.16 : 0;
-      built.windingMat.emissive.copy(hot);
-      built.windingMat.emissiveIntensity = 0.08 + k * k * 1.5 + windingBoost;
-      built.windingMat.color.setHex(COPPER).lerp(hot, k * 0.7);
+      if (!th) {
+        built.windingMat.emissive.copy(hot);
+        built.windingMat.emissiveIntensity = 0.08 + k * k * 1.5 + windingBoost;
+        built.windingMat.color.setHex(COPPER).lerp(hot, k * 0.7);
+      }
 
       // Three things decide what every material looks like this frame, and
       // doing them in one pass is the only way they stay consistent.
@@ -786,10 +859,33 @@ export default function Motor3D({
         // hover, where nothing else has moved yet.
         const boost = isHover ? 0.16 : 0;
         for (const material of p.mats) {
+          const cold = material.userData.cold;
+          if (th) {
+            // Flat. No metalness, no roughness variation, no emissive
+            // gradient: every one of those would paint a difference between
+            // two parts that the model does not have between them.
+            // Black base with the palette as emissive. A lit surface would
+            // add the key light to the colour, so two faces at one
+            // temperature would read as two temperatures. Emissive alone
+            // means the pixel is the palette entry and nothing else.
+            material.color.setHex(0x000000);
+            material.emissive.copy(thermalColor);
+            material.emissiveIntensity = 1;
+            material.metalness = 0;
+            material.roughness = 1;
+          } else if (cold) {
+            material.color.setHex(cold.color);
+            material.metalness = cold.metalness;
+            material.roughness = cold.roughness;
+          }
+
           const ghost = material.userData.ghost;
-          let o = ghost == null ? 1 : solid(ghost);
+          // A camera cannot see through a bell. In the thermal view the can
+          // is solid, so the windings making the heat are hidden behind it
+          // exactly as they are in the recording Atlas published.
+          let o = ghost == null || th ? 1 : solid(ghost);
           // Picking the shell is the one case where you want to see it.
-          if (p.key === "bell" && (isSel || isHover)) o = Math.max(o, isSel ? 0.55 : 0.32);
+          if (!th && p.key === "bell" && (isSel || isHover)) o = Math.max(o, isSel ? 0.55 : 0.32);
           if (faded) o = Math.min(o, 0.09);
           material.opacity = o;
           const clear = o < 0.995;
@@ -798,7 +894,7 @@ export default function Motor3D({
             material.needsUpdate = true;
           }
           material.depthWrite = !clear;
-          if (material === built.windingMat) continue;
+          if (th || material === built.windingMat) continue;
           material.emissive.copy(highlight);
           material.emissiveIntensity = boost;
         }

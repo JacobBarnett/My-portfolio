@@ -17,14 +17,17 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 
-/* Validated against the dark surface #141617 in both CVD and normal vision. */
+/* Validated against the dark surface #181818 in both CVD and normal vision.
+   The neutrals match Atlas's own tokens; the series colours deliberately do
+   not, because those encode data and have to stay apart from each other and
+   from the thermal palette. */
 export const INK = {
-  surface: "#1a1a19",
-  text: "#f0efec",
-  secondary: "#c3c2b7",
-  muted: "#898781",
-  grid: "#2c2c2a",
-  axis: "#383835",
+  surface: "#1c1c1b",
+  text: "#fffde0",
+  secondary: "#c0c0c0",
+  muted: "#999999",
+  grid: "#2e2e2d",
+  axis: "#3a3a38",
 };
 
 export const SERIES = {
