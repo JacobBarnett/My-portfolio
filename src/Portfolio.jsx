@@ -68,9 +68,10 @@ export default function Portfolio() {
               Get in Touch
             </a>
           </div>
-          {/* The best thing on the site, and otherwise four cards down a
-              list nobody reaches in the minute they spend here. It gets a
-              door of its own. */}
+          {/* The best thing on the site. It leads the project list now, but
+              that still means scrolling past the whole of About and Skills
+              to reach it, which is more than the minute most people spend
+              here. It keeps a door of its own. */}
           <a
             className="hero-feature-link"
             href="/mining"
@@ -266,108 +267,9 @@ export default function Portfolio() {
             <h2 className="section-title">Projects</h2>
           </div>
           <div className="projects-grid">
-            {/* Tesla UI */}
-            <div className="project-card reveal">
-              <div className="project-number">01</div>
-              <div className="project-tag">React · Spotify API · Dashboard</div>
-              <h3 className="project-title">Tesla Car UI</h3>
-              <p className="project-desc">
-                A fully interactive Tesla-inspired car dashboard with real
-                Spotify integration. Control music playback, climate,
-                navigation, and vehicle settings — all from a sleek automotive
-                UI built in React.
-              </p>
-              <div className="project-links">
-                <a
-                  href="/tesla"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="project-link project-link--primary"
-                >
-                  Launch App →
-                </a>
-                <a
-                  href={REPO + "/blob/main/src/TeslaUI.jsx"}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="project-link"
-                >
-                  Source →
-                </a>
-              </div>
-            </div>
-
-            {/* RoboTaxi Fleet Monitor */}
-            <div className="project-card reveal">
-              <div className="project-number">02</div>
-              <div className="project-tag">
-                React · Leaflet · Real-Time Simulation
-              </div>
-              <h3 className="project-title">RoboTaxi Fleet Monitor</h3>
-              <p className="project-desc">
-                A live operations dashboard for a simulated fleet of 20
-                autonomous Tesla Cybercabs across Los Angeles. Track vehicles in
-                real time, monitor passengers, battery levels, and dispatch
-                status — all updated live on an interactive map.
-              </p>
-              <div className="project-links">
-                <a
-                  href="/robotaxi"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="project-link project-link--primary"
-                >
-                  Launch App →
-                </a>
-                <a
-                  href={REPO + "/blob/main/src/RoboTaxi.jsx"}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="project-link"
-                >
-                  Source →
-                </a>
-              </div>
-            </div>
-
-            {/* BizWatch Connect */}
-            <div className="project-card reveal">
-              <div className="project-number">03</div>
-              <div className="project-tag">
-                React · React Native / Expo · Firebase
-              </div>
-              <h3 className="project-title">BizWatch Connect</h3>
-              <p className="project-desc">
-                A business-focused alert and messaging platform connecting
-                local businesses for real-time communication, safety alerts,
-                and deals — built as a web app with a companion React Native
-                mobile app. Features Discord-style group channels, direct
-                messaging, and an interactive map for discovering nearby
-                businesses on the network.
-              </p>
-              <div className="project-links">
-                <a
-                  href="https://bizwatch.app/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="project-link project-link--primary"
-                >
-                  Launch App →
-                </a>
-                <a
-                  href="https://github.com/JacobBarnett"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="project-link"
-                >
-                  GitHub →
-                </a>
-              </div>
-            </div>
-
             {/* Asteroid Mining Simulator — the Rust engine */}
             <div className="project-card project-card--featured reveal">
-              <div className="project-number">04</div>
+              <div className="project-number">01</div>
               <div className="project-featured-badge">Featured</div>
               <div className="project-tag">
                 Rust · WebAssembly · Three.js · NASA JPL
@@ -405,6 +307,105 @@ export default function Portfolio() {
                   className="project-link"
                 >
                   Rust engine →
+                </a>
+              </div>
+            </div>
+
+            {/* BizWatch Connect */}
+            <div className="project-card reveal">
+              <div className="project-number">02</div>
+              <div className="project-tag">
+                React · React Native / Expo · Firebase
+              </div>
+              <h3 className="project-title">BizWatch Connect</h3>
+              <p className="project-desc">
+                A business-focused alert and messaging platform connecting
+                local businesses for real-time communication, safety alerts,
+                and deals — built as a web app with a companion React Native
+                mobile app. Features Discord-style group channels, direct
+                messaging, and an interactive map for discovering nearby
+                businesses on the network.
+              </p>
+              <div className="project-links">
+                <a
+                  href="https://bizwatch.app/"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="project-link project-link--primary"
+                >
+                  Launch App →
+                </a>
+                <a
+                  href="https://github.com/JacobBarnett"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="project-link"
+                >
+                  GitHub →
+                </a>
+              </div>
+            </div>
+
+            {/* Tesla UI */}
+            <div className="project-card reveal">
+              <div className="project-number">03</div>
+              <div className="project-tag">React · Spotify API · Dashboard</div>
+              <h3 className="project-title">Tesla Car UI</h3>
+              <p className="project-desc">
+                A fully interactive Tesla-inspired car dashboard with real
+                Spotify integration. Control music playback, climate,
+                navigation, and vehicle settings — all from a sleek automotive
+                UI built in React.
+              </p>
+              <div className="project-links">
+                <a
+                  href="/tesla"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="project-link project-link--primary"
+                >
+                  Launch App →
+                </a>
+                <a
+                  href={REPO + "/blob/main/src/TeslaUI.jsx"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="project-link"
+                >
+                  Source →
+                </a>
+              </div>
+            </div>
+
+            {/* RoboTaxi Fleet Monitor */}
+            <div className="project-card reveal">
+              <div className="project-number">04</div>
+              <div className="project-tag">
+                React · Leaflet · Real-Time Simulation
+              </div>
+              <h3 className="project-title">RoboTaxi Fleet Monitor</h3>
+              <p className="project-desc">
+                A live operations dashboard for a simulated fleet of 20
+                autonomous Tesla Cybercabs across Los Angeles. Track vehicles in
+                real time, monitor passengers, battery levels, and dispatch
+                status — all updated live on an interactive map.
+              </p>
+              <div className="project-links">
+                <a
+                  href="/robotaxi"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="project-link project-link--primary"
+                >
+                  Launch App →
+                </a>
+                <a
+                  href={REPO + "/blob/main/src/RoboTaxi.jsx"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="project-link"
+                >
+                  Source →
                 </a>
               </div>
             </div>
