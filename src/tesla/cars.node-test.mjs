@@ -393,15 +393,40 @@ for (const key of CAR_KEYS) {
 }
 
 test("the Cybertruck's silhouette really is two straight lines", () => {
-  // Not a restatement of the handles: it samples the finished curve and
-  // checks the slope never changes except at the peak.
+  // Not a restatement of the handles, and not of their slopes either: each
+  // ramp's slope is taken from its OWN endpoints, so this measures how far
+  // the finished curve bows away from the chord between them. Writing the
+  // slope in by hand makes the test a copy of the data, and it then has to
+  // be edited every time the truck is adjusted — which tells you nothing.
   const c = car("cybertruck");
-  const slope = (x) => (c.roof(x + 0.01) - c.roof(x - 0.01)) / 0.02;
-  for (const x of [0.3, 0.8, 1.5, 2.2, 2.5]) near(slope(x), 0.2590, 6e-3, `front slope at ${x}`);
-  for (const x of [3.4, 4.0, 4.6, 5.2]) near(slope(x), -0.2627, 6e-3, `rear slope at ${x}`);
+  const PEAK = 2.9;
+  const bow = (x0, x1) => {
+    const y0 = c.roof(x0);
+    const want = (x) => y0 + ((c.roof(x1) - y0) * (x - x0)) / (x1 - x0);
+    let worst = 0;
+    for (let i = 0; i <= 400; i++) {
+      const x = x0 + ((x1 - x0) * i) / 400;
+      worst = Math.max(worst, Math.abs(c.roof(x) - want(x)));
+    }
+    return worst;
+  };
+  // 1 cm over a 3 m run. Anything the eye would read as a curve is far more.
+  assert.ok(bow(0, PEAK) < 0.01, `front ramp bows ${(bow(0, PEAK) * 1000).toFixed(1)} mm`);
+  assert.ok(bow(PEAK, c.length) < 0.01, `rear ramp bows ${(bow(PEAK, c.length) * 1000).toFixed(1)} mm`);
+
   const peak = Array.from({ length: 569 }, (_, i) => i / 100)
     .reduce((best, x) => (c.roof(x) > c.roof(best) ? x : best), 0);
-  near(peak, 2.9, 0.06, "peak position");
+  near(peak, PEAK, 0.06, "peak position");
+
+  // A truck, not a fastback. The tailgate caps the bed at roughly the height
+  // of the bonnet; letting the rear ramp run on down to a boot lid is what
+  // turned this into a saloon with a bed cut into it, and it looked it.
+  assert.ok(c.roof(c.length) > 1.25, `tailgate too low at ${c.roof(c.length).toFixed(3)} m`);
+  assert.ok(c.roof(c.length) > c.roof(0) * 0.95, "the tail should sit about as high as the prow");
+  // The flanks are slabs: full width from behind the prow to the tailgate.
+  for (const x of [0.6, 1.8, 3.0, 4.2, 4.9]) {
+    near(c.half(x), c.width / 2, 2e-3, `flank at ${x} is not flat`);
+  }
 });
 
 test("a Model Y is the taller car and a Model 3 the lower one", () => {

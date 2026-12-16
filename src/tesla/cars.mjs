@@ -62,15 +62,20 @@ export const mirrorV = (v) => 1 - v;
 // widest point down to the bottom centreline, as [fraction of half width,
 // fraction of the way from the widest point down to the station's lower edge].
 
+// The roll from the top surface out to the widest point is 0.175 m, not the
+// 0.22 m it was. That number IS the shoulder: spread it over a hand's breadth
+// and the car has a domed back like a pebble, because the flank never gets a
+// chance to be flat before it starts turning over. Pulling it in leaves a
+// crisp shoulder with a slab under it, which is what the real cars have.
 const UPPER_CAR = [
   [0.000, 0.000],
-  [0.420, 0.004],
-  [0.680, 0.016],
-  [0.830, 0.040],
-  [0.920, 0.076],
-  [0.965, 0.120],
-  [0.990, 0.170],
-  [1.000, 0.220],
+  [0.450, 0.003],
+  [0.720, 0.012],
+  [0.865, 0.031],
+  [0.935, 0.060],
+  [0.972, 0.096],
+  [0.993, 0.136],
+  [1.000, 0.175],
 ];
 
 // The last three points all sit at v = 1, which is what makes the underside
@@ -187,27 +192,38 @@ const SPECS = {
     rimR: 0.2286,
     tyreW: 0.235,
     // What the car looks like from above: half width at each station.
+    // A nose tapering to 0.47 m of half width over the last 14 cm is a BEAK.
+    // Real bumpers are blunt — a Model 3 is still about 1.25 m across the
+    // face of its own — and the snout was most of what made the front end
+    // look like something else entirely.
     plan: [
-      [0.00, 0.505], [0.14, 0.760], [0.38, 0.880], [0.62, 0.925],
-      [0.841, 0.940], [1.20, 0.930], [1.80, 0.932], [2.90, 0.934],
-      [3.716, 0.940], [4.10, 0.925], [4.40, 0.870], [4.62, 0.735],
-      [4.72, 0.520],
+      [0.00, 0.620], [0.18, 0.792], [0.45, 0.890], [0.70, 0.930],
+      [0.841, 0.940], [1.20, 0.936], [1.80, 0.938], [2.90, 0.940],
+      [3.716, 0.940], [4.10, 0.922], [4.40, 0.872], [4.62, 0.762],
+      [4.72, 0.605],
     ],
     // The top of the painted body: bonnet, then the door shoulder, then the
     // boot lid. Where this meets the roofline the greenhouse closes.
     belt: [
-      [0.00, 0.655], [0.18, 0.775], [0.45, 0.845], [0.80, 0.895],
-      [1.12, 0.935], [1.35, 0.962], [1.55, 0.975], [2.20, 0.992],
-      [3.00, 1.005], [3.55, 1.030], [3.92, 1.040], [4.20, 1.020],
-      [4.50, 0.985], [4.72, 0.855],
+      [0.00, 0.585], [0.20, 0.730], [0.50, 0.818], [0.85, 0.872],
+      [1.15, 0.912], [1.38, 0.938], [1.60, 0.952], [2.20, 0.968],
+      [3.00, 0.985], [3.55, 1.012], [3.80, 1.022], [4.02, 1.026],
+      [4.28, 1.016], [4.52, 1.000], [4.72, 0.930],
     ],
-    // The silhouette. The handles at 2.62 and either side of it set the roof
+    // The silhouette. The handles at 2.58 and either side of it set the roof
     // peak at the published 1.441 and nowhere higher.
+    //
+    // ONE BOW. A Model 3's roof is a single arc from the base of the
+    // windscreen over the cabin and down to the trailing edge of the boot,
+    // and the car is unrecognisable without it. The first version peaked
+    // late, ran flat, then stepped down onto a long level boot lid, which is
+    // a notchback saloon's roofline — and it read as a generic one.
     roof: [
-      [0.00, 0.655], [0.18, 0.775], [0.45, 0.845], [0.80, 0.895],
-      [1.12, 0.935], [1.35, 0.962], [1.75, 1.165], [2.10, 1.345],
-      [2.40, 1.432], [2.62, 1.441], [2.95, 1.425], [3.30, 1.330], [3.62, 1.180],
-      [3.92, 1.040], [4.20, 1.020], [4.50, 0.985], [4.72, 0.855],
+      [0.00, 0.585], [0.20, 0.730], [0.50, 0.818], [0.85, 0.872],
+      [1.15, 0.912], [1.38, 0.938], [1.80, 1.158], [2.15, 1.352],
+      [2.42, 1.432], [2.58, 1.441], [2.80, 1.437], [3.15, 1.390],
+      [3.55, 1.268], [3.80, 1.150], [4.02, 1.026], [4.28, 1.016],
+      [4.52, 1.000], [4.72, 0.930],
     ],
     // The lower edge of the body, which is also where the arches are cut:
     // ahead of the front one, between them, behind the rear one, and the two
@@ -219,11 +235,11 @@ const SPECS = {
       rear: [[4.40, 0.215], [4.72, 0.345]],
     },
     glass: [
-      [1.35, 0.800], [1.70, 0.845], [2.10, 0.862], [2.90, 0.862],
-      [3.40, 0.845], [3.75, 0.800], [3.92, 0.735],
+      [1.38, 0.798], [1.75, 0.846], [2.15, 0.864], [2.95, 0.864],
+      [3.45, 0.848], [3.82, 0.792], [4.02, 0.700],
     ],
-    glassFrom: 1.35,
-    glassTo: 3.92,
+    glassFrom: 1.38,
+    glassTo: 4.02,
     upper: UPPER_CAR,
     lower: LOWER_CAR,
     green: GREEN_CAR,
@@ -263,23 +279,29 @@ const SPECS = {
     rimR: 0.2413,
     tyreW: 0.255,
     plan: [
-      [0.00, 0.530], [0.14, 0.790], [0.38, 0.910], [0.64, 0.952],
-      [0.898, 0.970], [1.25, 0.958], [1.90, 0.960], [3.00, 0.962],
-      [3.788, 0.970], [4.12, 0.952], [4.45, 0.898], [4.68, 0.775],
-      [4.751, 0.580],
+      [0.00, 0.640], [0.18, 0.818], [0.45, 0.918], [0.70, 0.955],
+      [0.898, 0.970], [1.25, 0.962], [1.90, 0.964], [3.00, 0.966],
+      [3.788, 0.970], [4.12, 0.954], [4.45, 0.910], [4.68, 0.822],
+      [4.751, 0.716],
     ],
     belt: [
-      [0.00, 0.720], [0.20, 0.860], [0.50, 0.950], [0.88, 1.012],
-      [1.32, 1.078], [1.70, 1.092], [2.35, 1.105], [3.10, 1.125],
-      [3.75, 1.175], [4.20, 1.260], [4.50, 1.250], [4.751, 1.150],
+      [0.00, 0.690], [0.22, 0.845], [0.52, 0.942], [0.90, 1.005],
+      [1.32, 1.068], [1.72, 1.085], [2.35, 1.098], [3.10, 1.118],
+      [3.75, 1.172], [4.25, 1.262], [4.55, 1.288], [4.751, 1.270],
     ],
     // Taller and more upright than a Model 3, with the peak further back and
     // the roof running almost level before the tailgate glass rakes down.
+    //
+    // The tail is the whole difference between the two cars. A Model Y's
+    // tailgate is cut off high and nearly upright; letting the roof run on
+    // down to 1.15 m gave it a saloon's tapering tail, and the car came out
+    // looking like a generic rounded crossover rather than the taller
+    // Model 3 it actually is.
     roof: [
-      [0.00, 0.720], [0.20, 0.860], [0.50, 0.950], [0.88, 1.012],
-      [1.32, 1.078], [1.75, 1.330], [2.15, 1.520], [2.50, 1.602],
-      [2.85, 1.624], [3.35, 1.612], [3.70, 1.558], [4.05, 1.455],
-      [4.35, 1.345], [4.60, 1.250], [4.751, 1.150],
+      [0.00, 0.690], [0.22, 0.845], [0.52, 0.942], [0.90, 1.005],
+      [1.32, 1.068], [1.78, 1.340], [2.18, 1.528], [2.52, 1.606],
+      [2.90, 1.624], [3.40, 1.614], [3.78, 1.570], [4.15, 1.492],
+      [4.45, 1.405], [4.65, 1.330], [4.751, 1.270],
     ],
     sill: {
       rocker: 0.295, over: 1.12, skirt: 0.04,
@@ -288,8 +310,8 @@ const SPECS = {
       rear: [[4.45, 0.280], [4.751, 0.430]],
     },
     glass: [
-      [1.32, 0.835], [1.70, 0.880], [2.10, 0.898], [3.00, 0.898],
-      [3.60, 0.880], [4.10, 0.840], [4.50, 0.790], [4.751, 0.560],
+      [1.32, 0.838], [1.72, 0.882], [2.12, 0.900], [3.05, 0.900],
+      [3.65, 0.884], [4.15, 0.848], [4.55, 0.800], [4.751, 0.650],
     ],
     glassFrom: 1.32,
     glassTo: 4.751,
@@ -331,26 +353,34 @@ const SPECS = {
     wheelR: 0.4393,
     rimR: 0.254,
     tyreW: 0.285,
+    // Flat slab sides for all but the last few centimetres at each end. The
+    // prow is a BLADE: the real truck is 2.07 m across the face of its front
+    // bumper, so tapering the nose to 1.76 m the way a car does gave it a
+    // pointed snout and threw away the one thing its front end is.
     plan: [
-      [0.00, 0.880], [0.22, 1.060], [0.60, 1.0995], [4.90, 1.0995],
-      [5.40, 1.085], [5.683, 0.950],
+      [0.00, 1.035], [0.18, 1.086], [0.50, 1.0995], [4.95, 1.0995],
+      [5.45, 1.092], [5.683, 1.046],
     ],
     // Behind the cab the sail panels climb to meet the roof plane, so from
     // there back the top of the body IS the silhouette and the two curves run
     // together — hence the shared handles at 3.75 and beyond.
     belt: [
-      [0.00, 1.040], [0.50, 1.1695], [1.00, 1.2990], [1.28, 1.3715],
-      [1.36, 1.305], [1.70, 1.288], [2.90, 1.272], [3.40, 1.330],
-      [3.75, 1.5677], [4.20, 1.4495], [5.00, 1.2394], [5.683, 1.060],
+      [0.00, 1.1050], [0.50, 1.2233], [1.00, 1.3416], [1.28, 1.4078],
+      [1.36, 1.3450], [1.70, 1.3280], [2.90, 1.3120], [3.40, 1.4000],
+      [3.75, 1.6502], [4.20, 1.5757], [5.00, 1.4431], [5.683, 1.3300],
     ],
     // Two dead-straight lines meeting at the peak. The in-between handles are
     // collinear on purpose: a spline reproduces a straight line exactly when
     // its handles sit on one, and anything else rounds off the car's whole
     // reason for looking the way it does.
+    // The rear ramp used to fall to 1.060 m at the tail — a 0.73 m drop that
+    // is a fastback's, not a truck's, and the single reason this read as a
+    // saloon with a bed cut into it. The real tailgate caps at about 1.33 m,
+    // so the bed rail runs back almost level and the wedge stays a wedge.
     roof: [
-      [0.00, 1.040], [1.00, 1.299], [2.00, 1.5579], [2.70, 1.7392],
-      [2.90, 1.791], [3.10, 1.7385], [3.75, 1.5677], [4.20, 1.4495],
-      [5.00, 1.2394], [5.683, 1.060],
+      [0.00, 1.1050], [1.00, 1.3416], [2.00, 1.5781], [2.70, 1.7437],
+      [2.90, 1.7910], [3.10, 1.7579], [3.75, 1.6502], [4.20, 1.5757],
+      [5.00, 1.4431], [5.683, 1.3300],
     ],
     sill: {
       rocker: 0.345, over: 1.18, skirt: 0.045,
