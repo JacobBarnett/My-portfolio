@@ -55,10 +55,12 @@ export default function Portfolio() {
             <em>Barnett</em>
           </h1>
           <p className="hero-sub">
-            Full Stack Software Engineer. I work on a live production Ruby on
-            Rails application for a real client, and I build the rest of what
-            is on this page on my own, from a Rust physics engine to a
-            business messaging platform with a mobile app.
+            Full Stack Software Engineer. React and TypeScript on the front,
+            Node, Rails, Go and PHP behind it, Postgres and MySQL underneath.
+            I currently do contract software work, and built everything on
+            this page myself — a physics engine in Rust that runs in a browser
+            tab, 3D interfaces in Three.js, a React Native app, and a motor
+            simulator with 185 tests standing behind its numbers.
           </p>
           <div className="hero-cta">
             <a href="#projects" className="btn btn-primary">
@@ -377,9 +379,48 @@ export default function Portfolio() {
               </div>
             </div>
 
-            {/* RoboTaxi Fleet Monitor */}
+            {/* Motor Test Simulator */}
             <div className="project-card reveal">
               <div className="project-number">04</div>
+              <div className="project-tag">
+                React · Three.js · Physics Modelling · 185 Tests
+              </div>
+              <h3 className="project-title">Motor Test Simulator</h3>
+              <p className="project-desc">
+                A first-order physics model of Atlas Motion&rsquo;s motor
+                catalogue, built from nothing but the three electrical
+                constants they publish per motor — and checked against the one
+                real test run they have released. They publish no thrust
+                figures and no duration beside their peak current, so the two
+                questions a buyer actually has go unanswered: what will it pull,
+                and how long can it pull it. The bench answers both, then shows
+                its working: every number traces to a published figure, and the
+                validation against their own recorded run sits near the top of
+                the page rather than buried at the bottom.
+              </p>
+              <div className="project-links">
+                <a
+                  href="/atlas"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="project-link project-link--primary"
+                >
+                  Launch Simulator →
+                </a>
+                <a
+                  href={REPO + "/blob/main/src/atlas/README.md"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="project-link"
+                >
+                  Source →
+                </a>
+              </div>
+            </div>
+
+            {/* RoboTaxi Fleet Monitor */}
+            <div className="project-card reveal">
+              <div className="project-number">05</div>
               <div className="project-tag">
                 React · Leaflet · Real-Time Simulation
               </div>
@@ -412,7 +453,7 @@ export default function Portfolio() {
 
             {/* Debt Settlement Tracker */}
             <div className="project-card reveal">
-              <div className="project-number">05</div>
+              <div className="project-number">06</div>
               <div className="project-tag">
                 React · TypeScript · PHP / Laravel · Go · MySQL
               </div>
