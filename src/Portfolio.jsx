@@ -531,7 +531,7 @@ export default function Portfolio() {
               GitHub
             </a>
             <a
-              href="https://www.linkedin.com/in/jacob-barnett-405725226/"
+              href="https://www.linkedin.com/in/jacobbarnett1234/"
               target="_blank"
               rel="noreferrer"
               className="social-link"
