@@ -486,8 +486,12 @@ export default function Frogger() {
             </div>
             <p className="fg-blurb">{diff.blurb}</p>
             <div className="fg-row fg-row-tight">
-              <span className="fg-row-k">Traffic</span>
+              <span className="fg-row-k">Opponent</span>
               <span className="fg-row-v">{diff.traffic}</span>
+            </div>
+            <div className="fg-row fg-row-tight">
+              <span className="fg-row-k">Traffic</span>
+              <span className="fg-row-v">The same on all three</span>
             </div>
           </section>
 
@@ -538,10 +542,13 @@ export default function Frogger() {
                   timetable through gaps that have not opened yet.
                 </p>
                 <p className="fg-intro-note">
-                  Difficulty changes how long a gap stays open, not how much
-                  traffic there is. On Hard it solves the whole crossing before
-                  its first hop, so beating it there means beating an optimal
-                  route. Turn on <b>What it sees</b> to watch its own input.
+                  Difficulty never touches the road. All three settings put you
+                  on identical traffic and change one thing: how far ahead the
+                  green frog is allowed to look. On Easy that is one second, so
+                  it walks into closing gaps and dies four or five times. On
+                  Hard it sees the whole crossing and solves it before its first
+                  hop, so beating it means beating a provably optimal route.
+                  Turn on <b>What it sees</b> to watch its own input.
                 </p>
                 <div className="fg-over-btns">
                   <button className="fg-btn fg-btn-main" onClick={begin}>Start</button>

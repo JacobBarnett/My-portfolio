@@ -4,7 +4,7 @@ import {
   COLS, ROWS, GOAL_ROW, TICK_HZ, MOVE_TICKS, START, SAFE_ROWS, ROADS,
   carsAt, blocked, hopKills, makeWorld,
 } from "./sim.mjs";
-import { DIFFICULTIES, COUNTDOWN_TICKS, createRace, stepRace } from "./race.mjs";
+import { DIFFICULTIES, RACE_ROAD, COUNTDOWN_TICKS, createRace, stepRace } from "./race.mjs";
 
 const LIMIT = TICK_HZ * 90;
 
@@ -209,8 +209,6 @@ test("difficulties are declared in the order they claim to be", () => {
   const keys = Object.keys(DIFFICULTIES);
   assert.deepEqual(keys, ["easy", "medium", "hard"]);
   let lastHorizon = 0;
-  let lastTopSpeed = 0;
-  let lastMargin = Infinity;
   for (const k of keys) {
     const d = DIFFICULTIES[k];
     assert.ok(typeof d.label === "string" && d.label.length > 0, `${k} has no label`);
@@ -220,12 +218,20 @@ test("difficulties are declared in the order they claim to be", () => {
     // A horizon is only meaningful if it is also stated in seconds, since that
     // is the thing a player can actually feel.
     assert.ok(Math.abs(d.seconds - d.horizon / TICK_HZ) < 0.01, `${k} seconds wrong`);
-    // And the road has to move the same way the opponent does, or the ladder
-    // only gets harder in one of its two halves.
-    assert.ok(d.road.speed[1] > lastTopSpeed, `${k} top speed ${d.road.speed[1]} is not faster`);
-    lastTopSpeed = d.road.speed[1];
-    assert.ok(d.road.margin < lastMargin, `${k} margin ${d.road.margin} is not tighter`);
-    lastMargin = d.road.margin;
+    // And the road must NOT move with it. A difficulty is the opponent and
+    // nothing else, so all three cross identical traffic. If this ever fails,
+    // the setting has gone back to changing the game underneath the player
+    // and the ladder stops being a statement about the search.
+    assert.equal(d.road, RACE_ROAD, `${k} is not on the one road`);
+  }
+  const roads = keys.map((k) => DIFFICULTIES[k].road);
+  assert.equal(new Set(roads).size, 1, "the difficulties are not all on one road");
+  // The same seed must therefore build the same world on every setting.
+  for (const seed of [1, 9, 23]) {
+    const worlds = keys.map((k) => createRace(seed, k).world);
+    const shape = (w) => w.lanes.map((l) => [l.speed, l.cars.map((c) => [c.len, c.offset])]);
+    assert.deepEqual(shape(worlds[0]), shape(worlds[1]), `seed ${seed}: easy and medium differ`);
+    assert.deepEqual(shape(worlds[1]), shape(worlds[2]), `seed ${seed}: medium and hard differ`);
   }
 });
 
@@ -265,27 +271,73 @@ function decentPlayer(lag = 12) {
   };
 }
 
-test("the three modes are three different games to play", () => {
-  const rate = (key) => {
+test("the three modes are three different opponents, on one road", () => {
+  // The road is pinned, so a difficulty can only show up in how the opponent
+  // plays. Measure the opponent directly -- how often it dies and how long it
+  // takes -- rather than through a win rate, because a win rate also moves
+  // when the stand-in player gets better or worse and would hide a regression
+  // in the search behind a change in the test's own frog.
+  const measure = (key) => {
+    let deaths = 0;
+    let time = 0;
+    let finished = 0;
+    let worst = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const r = run(seed, key);
+      deaths += r.ai.deaths;
+      if (r.ai.won || r.ai.row === GOAL_ROW) finished++;
+      if (r.finished.ai !== null) {
+        time += r.finished.ai / TICK_HZ;
+        worst = Math.max(worst, r.finished.ai / TICK_HZ);
+      }
+    }
+    return { deaths: deaths / 40, time: time / 40, finished, worst };
+  };
+  const easy = measure("easy");
+  const medium = measure("medium");
+  const hard = measure("hard");
+
+  // Each rung has to be clearly better than the one below it on the same road,
+  // on both counts, by a margin a player can feel. Measured over 60 seeds the
+  // ladder runs 19.5s and 4.5 deaths, 10.9s and 2.7 deaths, 5.4s and none; the
+  // bars below sit under those with room, so this catches the ladder
+  // collapsing rather than it drifting by a tenth.
+  assert.ok(easy.deaths > medium.deaths * 1.4,
+    `easy dies ${easy.deaths} a race, barely worse than medium's ${medium.deaths}`);
+  assert.ok(easy.time > medium.time * 1.5,
+    `easy takes ${easy.time}s against medium's ${medium.time}s`);
+  assert.ok(medium.deaths > 1, `medium only dies ${medium.deaths} a race, it is not a middle`);
+  assert.ok(medium.time > hard.time * 1.6,
+    `medium takes ${medium.time}s against hard's ${hard.time}s`);
+
+  // Easy is meant to be worse, not catatonic. A short horizon can leave a frog
+  // shuffling on a kerb for a minute and a half, which is not a difficulty, it
+  // is a player waiting. At a horizon of 45 one seed in forty did exactly that
+  // and took 97 seconds, which is how this bound got here.
+  assert.ok(easy.worst < 60,
+    `the worst easy crossing took ${easy.worst}s, which is nobody's idea of a race`);
+
+  // Hard searches the whole crossing before it moves, so it is perfect. If
+  // this ever fails the search has stopped being optimal.
+  assert.equal(hard.deaths, 0, `hard died ${hard.deaths} times a race`);
+  assert.equal(hard.finished, 40, "hard did not finish every race");
+
+  // Easy is bad, but it must still be an opponent rather than roadkill: it has
+  // to get there every time, or the race is over before the player enjoys it.
+  assert.equal(easy.finished, 40, `easy only finished ${easy.finished} of 40`);
+});
+
+test("no difficulty can be beaten by standing still, and Hard cannot be beaten at all", () => {
+  const rate = (key, policy) => {
     let wins = 0;
-    const policy = decentPlayer();
     for (let seed = 1; seed <= 40; seed++) {
       const r = run(seed, key, policy);
       if (r.winner === "player" || r.winner === "tie") wins++;
     }
     return wins / 40;
   };
-  const easy = rate("easy");
-  const medium = rate("medium");
-  const hard = rate("hard");
-
-  // Easy has to be winnable more often than not is too strong a claim for a
-  // player this crude; a third of the time is not.
-  assert.ok(easy > 0.3, `easy is only winnable ${easy} of the time`);
-  assert.ok(medium < easy - 0.15, `medium ${medium} is not clearly harder than easy ${easy}`);
-  assert.ok(medium > 0.02, `medium ${medium} is not winnable at all`);
-  // Hard commits to an optimal route before it moves. There is no beating it
-  // with one row of lookahead and a fifth of a second of lag, and if this ever
-  // starts passing then the search has stopped being optimal.
-  assert.equal(hard, 0, `hard was beaten ${hard} of the time`);
+  assert.equal(rate("easy", () => null), 0, "a frog that never moves won on easy");
+  // Against a provably optimal route, a one-row-lookahead player with a fifth
+  // of a second of lag has no win. This is the claim the Hard setting makes.
+  assert.equal(rate("hard", decentPlayer()), 0, "hard was beaten");
 });

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   COLS, ROWS, GOAL_ROW, MOVE_TICKS, SAFE_ROWS, START,
-  TICK_HZ, FORGIVE, ROADS, makeWorld, blocked, hopKills, step, initialState, replay,
+  TICK_HZ, FORGIVE, FROG_HALF, ROADS, makeWorld, blocked, hopKills, step, initialState, replay,
 } from "./sim.mjs";
 import { plan, dangerMap } from "./solver.mjs";
 
@@ -210,31 +210,61 @@ test("the same seed on two roads is two different roads", () => {
   }
 });
 
-test("a graze by less than the forgiveness lives, and anything more does not", () => {
-  // A car is drawn a little shorter than the cell it owns, and FORGIVE is the
-  // promise that the overhang nobody can see is the only part that cannot kill
-  // you. Stated as a property of the overlap rather than of the constant: the
-  // frog dies exactly when it is further into the car than the overhang.
+test("a car kills exactly when it reaches the frog, not when it enters the cell", () => {
+  // Both bodies are the drawn ones: the car gives up FORGIVE at each bumper,
+  // and the frog is FROG_HALF either side of the middle of its cell rather
+  // than the whole cell. So the car has to cross the empty road between the
+  // cell edge and the frog before anything happens, which is the difference
+  // between "it clipped me" and "it hit me".
   const lane = { row: 1, kind: "road", dir: 1, speed: 0, cars: [{ len: 1, offset: 0 }] };
   const world = { lanes: [null, lane] };
-  // The frog owns [0,1) and the car owns [offset, offset+1), so for an offset
-  // just under 1 the two overlap by exactly 1 - offset.
+  // The frog's cell is [0,1) and the car owns [offset, offset+1), so for an
+  // offset just under 1 the car is `overlap` deep into the cell.
   const hitAtOverlap = (overlap) => {
     lane.cars[0].offset = 1 - overlap;
     return blocked(world, 1, 0, 0);
   };
 
-  assert.equal(hitAtOverlap(FORGIVE * 0.5), false, "a graze inside the overhang killed the frog");
-  assert.equal(hitAtOverlap(FORGIVE * 0.9), false, "a graze inside the overhang killed the frog");
-  assert.equal(hitAtOverlap(FORGIVE * 1.2), true, "a real overlap was survivable");
-  assert.equal(hitAtOverlap(0.5), true, "half a car deep was survivable");
+  // The car's nose has to cover the bumper overhang, and then the clear road
+  // between the edge of the cell and the edge of the frog.
+  const reach = FORGIVE + (0.5 - FROG_HALF);
+  assert.ok(reach > 0.2, `only ${reach} of a cell separates a clip from a hit`);
+
+  assert.equal(hitAtOverlap(reach * 0.5), false, "a car nowhere near the frog killed it");
+  assert.equal(hitAtOverlap(reach * 0.95), false, "a car just short of the frog killed it");
+  assert.equal(hitAtOverlap(reach * 1.05), true, "a car touching the frog did not kill it");
+  assert.equal(hitAtOverlap(0.5), true, "a car on the frog's centre was survivable");
   assert.equal(hitAtOverlap(1), true, "dead centre was survivable");
 
-  // And forgiveness must never hollow out a car: a cell a long vehicle sits
-  // squarely on top of is lethal across the whole of it.
+  // Leniency must never hollow out a car: a cell a long vehicle sits squarely
+  // on top of is lethal across the whole of it.
   const bus = { row: 1, kind: "road", dir: 1, speed: 0, cars: [{ len: 3, offset: 0 }] };
   for (const col of [0, 1, 2]) {
     assert.equal(blocked({ lanes: [null, bus] }, 1, col, 0), true, `col ${col} inside a bus was safe`);
+  }
+});
+
+test("the frog's hitbox is the frog you can see, and it is inside its own cell", () => {
+  // The widest part of the drawn frog is the rump ovoid at 0.168 either side
+  // of centre and the splayed hind feet at about 0.17, in a cell one unit
+  // across. The box has to cover that, so it is never smaller than the thing
+  // on screen, and it has to stay well inside the cell, or we are back to
+  // dying from a car that is visibly not touching us.
+  const DRAWN_HALF = 0.17;
+  assert.ok(FROG_HALF >= DRAWN_HALF, `the box ${FROG_HALF} is narrower than the frog ${DRAWN_HALF}`);
+  assert.ok(FROG_HALF < DRAWN_HALF * 1.5, `the box ${FROG_HALF} is much wider than the frog`);
+  assert.ok(FROG_HALF < 0.5, "the box still fills the whole cell");
+
+  // A stopped car one clear cell away is never lethal, at any alignment.
+  const lane = { row: 1, kind: "road", dir: 1, speed: 0, cars: [{ len: 1, offset: 2 }] };
+  assert.equal(blocked({ lanes: [null, lane] }, 1, 0, 0), false, "a car a cell away was lethal");
+
+  // And the leniency cannot be stood in on purpose: a car dead on the cell is
+  // always fatal however the two are aligned.
+  for (let i = 0; i <= 20; i++) {
+    lane.cars[0].offset = i / 20;
+    const hit = blocked({ lanes: [null, lane] }, 1, 0, 0) || blocked({ lanes: [null, lane] }, 1, 1, 0);
+    assert.ok(hit, `a car at offset ${i / 20} threatened neither cell it covers`);
   }
 });
 

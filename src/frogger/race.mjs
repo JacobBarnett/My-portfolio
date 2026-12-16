@@ -3,19 +3,21 @@
 // The player and the AI cross the same traffic from the same seed at the same
 // moment. Nothing else about a Frogger is interesting on a portfolio; this is.
 //
-// A difficulty turns two knobs and no others: how much traffic is on the road,
-// and how far ahead the opponent is allowed to look.
+// A difficulty turns one knob and no others: how far ahead the opponent is
+// allowed to look. The road underneath is the same on all three.
+//
+// It used to change the traffic as well, and that was the wrong game. Easy
+// made the crossing easy, so the thing you were being shown -- a search with
+// less lookahead playing worse -- was buried under lanes that had also gone
+// quiet. Pinning the road means the three settings differ in exactly one
+// place, and the difference you feel is the opponent.
 //
 // The opponent is never given worse reflexes, a slower cadence or a random
 // chance of error, because those are fudge factors and a player can feel them.
 // A lookahead horizon is a real property of the search: at one second it is
-// improvising and it will die, at the full horizon it computes a
-// provably optimal route before it moves and it cannot be beaten. So the
-// opponent half of a difficulty really is the algorithm.
-//
-// The road half is honest about being a difficulty. Easy mode that only nerfs
-// the opponent is not easy -- you still have to cross the same traffic -- so
-// the lanes get slower and emptier as well.
+// improvising and it will die, at the full horizon it computes a provably
+// optimal route before it moves and it cannot be beaten. So a difficulty here
+// really is the algorithm, and now it is nothing but the algorithm.
 
 import {
   GOAL_ROW, TICK_HZ, DWELL_TICKS, START,
@@ -27,44 +29,50 @@ import { plan } from "./solver.mjs";
 export const COUNTDOWN_TICKS = 3 * TICK_HZ;
 
 /**
- * `horizon` is how many ticks of traffic the search may look at. `road` is one
- * of the tunings in sim.mjs and decides what is coming at both of you.
+ * `horizon` is how many ticks of traffic the search may look at, and it is the
+ * only thing a difficulty sets. `road` is pinned to the one tuning for all
+ * three, so the traffic you cross on Easy is the traffic you cross on Hard.
  */
+export const RACE_ROAD = ROADS.medium;
+
 export const DIFFICULTIES = {
   easy: {
     key: "easy",
     label: "Easy",
-    road: ROADS.easy,
+    road: RACE_ROAD,
     horizon: 60,
     seconds: 60 / TICK_HZ,
-    traffic: "Two short cars a lane, none of them quick",
+    traffic: "One second of lookahead",
     blurb:
-      "Light traffic at a walking pace, and wide gaps to stand in. The opponent "
-      + "sees one second ahead, improvises, and gets it wrong about three times "
-      + "a crossing.",
+      "The opponent can see one second of traffic and no further, so it walks "
+      + "into gaps that are already closing, dies four or five times a "
+      + "crossing and takes twenty seconds about it. The road is the same road "
+      + "you get on Hard.",
   },
   medium: {
     key: "medium",
     label: "Medium",
-    road: ROADS.medium,
-    horizon: 120,
-    seconds: 120 / TICK_HZ,
-    traffic: "Three cars a lane at a real pace",
+    road: RACE_ROAD,
+    horizon: 130,
+    seconds: 130 / TICK_HZ,
+    traffic: "Just over two seconds of lookahead",
     blurb:
-      "Busier lanes moving at a pace you have to read rather than walk through. "
-      + "The opponent sees two seconds ahead, which is enough to be caught out "
-      + "a couple of times a crossing but not often enough to be safe to race.",
+      "Two seconds of lookahead and a little more. Enough to pick a decent gap, "
+      + "not enough to see the lane after it, so it still gets caught out twice "
+      + "a crossing and takes half again as long as it needs to. Beatable, but "
+      + "it will not hand you the race.",
   },
   hard: {
     key: "hard",
     label: "Hard",
-    road: ROADS.hard,
+    road: RACE_ROAD,
     horizon: 2700,
     seconds: 2700 / TICK_HZ,
-    traffic: "Three cars a lane, fast, and tight gaps",
+    traffic: "The whole crossing, solved first",
     blurb:
-      "Fast, dense traffic with barely a frog's width of standing room. The "
-      + "opponent solves the whole crossing before it moves and cannot be killed.",
+      "The opponent searches the entire crossing before it takes a step, and "
+      + "the route it finds is provably the fastest one the traffic allows. It "
+      + "cannot be killed and it cannot be beaten, only tied.",
   },
 };
 
@@ -76,11 +84,9 @@ function makePlan(world, frog, atTick, horizon) {
 }
 
 /**
- * `opts` lets the road and the horizon be set apart from the difficulty they
- * normally arrive together in. Nothing in the game uses it; it is there so the
- * claim that more lookahead crosses faster can be tested on one fixed road,
- * which is the only way that comparison means anything once a difficulty
- * changes the traffic too.
+ * `opts` can still override the road, which is how the sim's other tunings get
+ * exercised in tests. The game itself never passes one: all three difficulties
+ * run RACE_ROAD.
  */
 export function createRace(seed, difficulty = DEFAULT_DIFFICULTY, opts = {}) {
   if (!DIFFICULTIES[difficulty]) throw new Error(`unknown difficulty: ${difficulty}`);

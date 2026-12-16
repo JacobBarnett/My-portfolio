@@ -42,6 +42,27 @@ export const SAFE_ROWS = new Set([0, 6, ROWS - 1]);
 export const FORGIVE = 0.09;
 
 /**
+ * Half the frog's lethal width, in cells, measured from the centre of its cell.
+ *
+ * The frog stands in the middle of its cell and is drawn about a third of one
+ * wide: the body ovoids reach 0.168 either side of centre and the splayed hind
+ * feet about 0.17. For a long time its hitbox was the whole cell anyway, which
+ * is where "it clipped me and the car was not on me" came from -- a bumper
+ * crossing the far edge of your square killed you from a third of a cell away,
+ * with clear road visible between the two.
+ *
+ * So the lethal box is the drawn silhouette, rounded up a little so the box is
+ * never smaller than the frog you can see. Rounded up rather than down on
+ * purpose: being killed by a car that is not touching you reads as a bug,
+ * surviving a car that is not touching you reads as a near miss.
+ *
+ * This is leniency in the player's favour and the solver's equally, because
+ * both ask `blocked`. The gap allocator still reserves a full cell for the
+ * frog, so every board stays at least as crossable as it was.
+ */
+export const FROG_HALF = 0.2;
+
+/**
  * How much traffic each difficulty puts on the road.
  *
  * This is separate from how far ahead the opponent is allowed to look; both
@@ -155,17 +176,20 @@ function carStart(lane, car, tick) {
  *
  * A car's lethal span is the half-open interval [start+FORGIVE, start+len-
  * FORGIVE), which wraps at the board edge, so the wrapped case has to be
- * tested as two intervals. The frog fills the whole cell [col, col+1), so any
- * overlap at all is a hit.
+ * tested as two intervals. The frog's is [centre-FROG_HALF, centre+FROG_HALF)
+ * about the middle of its cell, not the whole cell, and the two spans have to
+ * actually overlap. Both are the drawn thing rather than the logical one.
  */
 export function blocked(world, row, col, tick) {
   const lane = world.lanes[row];
   if (!lane || lane.kind !== "road") return false;
+  const fs = col + 0.5 - FROG_HALF;
+  const fe = col + 0.5 + FROG_HALF;
   for (const car of lane.cars) {
     const s = carStart(lane, car, tick) + FORGIVE;
     const e = s + car.len - 2 * FORGIVE;
-    if (col + 1 > s && col < e) return true;
-    if (e > COLS && col < e - COLS) return true;
+    if (fe > s && fs < e) return true;
+    if (e > COLS && fs < e - COLS) return true;
   }
   return false;
 }
