@@ -1,0 +1,43 @@
+/* Drawings for the procedure guides. Each function takes the step's state d and returns SVG text.
+   Simple diagrams, not measured drawings. The timing pulleys use the same centers and sizes as the 3D engine. */
+(()=>{const HOT='#f0a63a',INK='#eceff1',DIM='#a9b3bb',LINE='#5b666f',OK='#7fc8a0';
+const T=(x,y,s,o='')=>`<text x="${x}" y="${y}" fill="${INK}" font-size="11" text-anchor="middle" ${o}>${s}</text>`;
+/* belt round pulleys: circles [x,y,r,side], side 1 = inside the loop */
+function belt(C){const n=C.length,E=[];for(let i=0;i<n;i++){const a=C[i],b=C[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy),k=(a[2]*a[3]-b[2]*b[3])/L,m=Math.sqrt(1-k*k),ux=dx/L,uy=dy/L,nx=k*ux+m*uy,ny=k*uy-m*ux;E.push([a[0]+nx*a[2]*a[3],a[1]+ny*a[2]*a[3],b[0]+nx*b[2]*b[3],b[1]+ny*b[2]*b[3]])}
+ let p=`M${E[0][0]} ${E[0][1]}`;for(let i=0;i<n;i++){const e=E[i],f=E[(i+1)%n],c=C[(i+1)%n];p+=`L${e[2].toFixed(1)} ${e[3].toFixed(1)}`;let d=(Math.atan2(f[1]-c[1],f[0]-c[0])-Math.atan2(e[3]-c[1],e[2]-c[0]))*c[3];d=((d%(2*Math.PI))+2*Math.PI)%(2*Math.PI);p+=`A${c[2]} ${c[2]} 0 ${d>Math.PI?1:0} ${c[3]>0?1:0} ${f[0].toFixed(1)} ${f[1].toFixed(1)}`}return p+'Z'}
+const gear=(r,n)=>{let p='';for(let i=0;i<n;i++){const a=i/n*2*Math.PI,b=(i+.5)/n*2*Math.PI;p+=`${i?'L':'M'}${(r*Math.cos(a)).toFixed(1)} ${(r*Math.sin(a)).toFixed(1)}L${((r-3)*Math.cos(b)).toFixed(1)} ${((r-3)*Math.sin(b)).toFixed(1)}`}return p+'Z'};
+const wheel=(x,y,r,n,a,on,name,spokes=5)=>`<g transform="translate(${x} ${y})"><g style="transform:rotate(${a}deg);transition:transform 1.1s"><path d="${gear(r,n)}" fill="#3a434b" stroke="${on?HOT:LINE}" stroke-width="${on?2.4:1}"/>${Array.from({length:spokes},(_,i)=>`<circle r="${r*.13}" cx="${r*.55*Math.sin(i/spokes*6.283)}" cy="${-r*.55*Math.cos(i/spokes*6.283)}" fill="#1e2327"/>`).join('')}<path d="M0 ${-r+2}V${-Math.max(r*.72,0)+(r<40?9:0)}" stroke="${on?HOT:INK}" stroke-width="3"/></g><circle r="${r*.2}" fill="#14181b" stroke="${LINE}"/>${name}</g>`;
+const plate=(x,y,r,on)=>`<path d="M${x} ${y-r-3}l-5 -10h10z" fill="${on?HOT:OK}"/>`;
+const DRAW=window.GUIDE_DRAW={
+timing(d){const R=8/(2*Math.PI),cam=window.GUIDE_CAM,cx=cam[0],cz=cam[1],rc=48*R,rk=24*R,ca=d.cam!==undefined?d.cam:d.crank/2,h=d.hi,all=h==='all',id=31.8,
+  C=[[0,0,rk,1],[-64.1,-92.5,id,-1],[-cx,-cz,rc,1],[0,-186.2,33.5,-1],[cx,-cz,rc,1],[64.1,-92.5,id,-1]],roll=(x,y,r,on)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#2b3238" stroke="${on?HOT:LINE}" stroke-width="${on?2.4:1}"/><circle cx="${x}" cy="${y}" r="${r*.3}" fill="#14181b"/>`,
+  num=(n,x,y)=>`<circle cx="${x}" cy="${y}" r="10" fill="${HOT}"/><text x="${x}" y="${y+4}" font-size="12" font-weight="700" text-anchor="middle" fill="#1b1408">${n}</text>`,bm=(x,y,a,t,tx,ty)=>`<g transform="translate(${x} ${y}) rotate(${a})"><path d="M0 3v14M-4 12L0 3L4 12" stroke="${HOT}" stroke-width="2.5" fill="none"/></g><text x="${tx}" y="${ty}" font-size="15" fill="${HOT}" text-anchor="middle">${t}</text>`;
+  const W=cx+rc+62,top=-cz-rc-52,F='style="font-size:16px"';
+  return`<svg viewBox="${-W} ${top} ${2*W} ${-top+rk+58}" role="img" aria-label="Front of the engine: crank pulley at the bottom, two cam pulleys at the top, water pump and idlers between them">
+  ${d.belt?`<path d="${belt(C)}" fill="none" stroke="#0b0d0f" stroke-width="9"/><path d="${belt(C)}" fill="none" stroke="#69747d" stroke-width="5"/>`:''}
+  ${wheel(-cx,-cz,rc,48,ca,all||h==='cams'||h==='camr','')}${wheel(cx,-cz,rc,48,ca,all||h==='cams','')}${wheel(0,0,rk,24,d.crank,all||h==='crank','',3)}
+  ${roll(-64.1,-92.5,id,h==='id1'||h==='wheels')}${roll(64.1,-92.5,id,h==='wheels')}${roll(0,-186.2,33.5,h==='wheels')}
+  <rect x="${-150}" y="-62" width="22" height="58" rx="5" fill="#2b3238" stroke="${h==='tens'?HOT:LINE}" stroke-width="${h==='tens'?2.4:1}"/><path d="M-139 -62v-12" stroke="${h==='tens'?HOT:DIM}" stroke-width="5"/>
+  ${plate(-cx,-cz,rc,all||h==='cams')}${plate(cx,-cz,rc,all||h==='cams')}${plate(0,0,rk,all||h==='crank')}
+  ${d.crank===-50?`<path d="M${-(rk+16)*Math.sin(.87)} ${-(rk+16)*Math.cos(.87)}A${rk+16} ${rk+16} 0 0 1 0 ${-rk-16}" fill="none" stroke="${HOT}" stroke-width="2"/>${T(-62,-34,'50°',`style="fill:${HOT}"`)}`:''}
+  ${d.marks?bm(-cx,-cz-rc,180,'belt mark',-cx-62,-cz-rc-6)+bm(cx,-cz-rc,180,'belt mark',cx+62,-cz-rc-6)+bm(0,rk,0,'belt mark CR',66,rk+18):''}
+  ${d.order?num(1,0,-8)+num(2,64.1,-92.5)+num(3,cx,-cz)+num(4,0,-186.2)+num(5,-cx,-cz)+num(6,-64.1,-92.5):''}
+  ${T(0,rk+42,'Crank',F)}${T(-cx,-cz-rc-30,'Cam, passenger side',F)}${T(cx,-cz-rc-30,'Cam, driver\'s side',F)}${T(0,-228,'Water pump',F)}${T(-145,16,'Tensioner',F)}${d.order?'':T(-122,-88,'No. 1',F)+T(122,-88,'No. 2',F)}</svg>
+  <p class="small dim">Seen from the front of the truck. Triangles are the fixed marks on the engine. Where the crank marks sit is simplified.</p>`},
+bleed(d){const h=d.hi,w=(x,y,n)=>`<rect x="${x}" y="${y}" width="26" height="62" rx="8" fill="#14181b" stroke="${h==='wheels'?HOT:LINE}" stroke-width="${h==='wheels'?2.4:1}"/>${T(x+13,y+80,n)}`,ln=(p)=>`<path d="${p}" fill="none" stroke="${d.flow?HOT:LINE}" stroke-width="3" ${d.flow?'class="flow"':''}/>`;
+  return`<svg viewBox="0 0 300 470" role="img" aria-label="Truck from above with brake pipes to all four wheels"><rect x="62" y="12" width="176" height="440" rx="26" fill="#1e2327" stroke="${LINE}"/><path d="M74 150h152M80 262h140" stroke="${LINE}"/>
+  ${ln('M108 122V104H70')}${ln('M108 122V104H230')}${ln('M108 122V350H70')}${ln('M108 350H230')}
+  <rect x="94" y="108" width="28" height="40" rx="4" fill="#2b3238" stroke="${h==='mc'||h==='res'?HOT:LINE}" stroke-width="${h==='mc'||h==='res'?2.6:1}"/><rect x="98" y="112" width="20" height="12" rx="3" fill="${h==='res'?HOT:'#8b949b'}"/>
+  ${w(44,72,'')}${w(230,72,'')}${w(44,318,'')}${w(230,318,'')}${T(168,40,'Front')}${T(176,132,'Master cylinder')}${T(150,210,'Cab')}${T(150,300,'Bed')}${T(150,440,'Rear')}</svg><p class="small dim">From above. The pipe paths are simplified.</p>`},
+coolant(d){const y=(1-d.lvl)*150;return`<svg viewBox="0 0 330 260" role="img" aria-label="Radiator, reservoir and engine"><defs><clipPath id="cp"><rect x="30" y="50" width="90" height="150"/><rect x="190" y="90" width="110" height="110"/></clipPath></defs>
+  <g clip-path="url(#cp)"><rect x="0" y="${50+y}" width="330" height="220" fill="#c8506b" opacity=".75" style="transition:y 1s"/></g>
+  <rect x="30" y="50" width="90" height="150" rx="6" fill="none" stroke="${INK}" stroke-width="2"/><rect x="190" y="90" width="110" height="110" rx="10" fill="none" stroke="${INK}" stroke-width="2"/><path d="M120 66H200V90M120 186H190" fill="none" stroke="${LINE}" stroke-width="9"/>
+  ${d.flow===2?'':`<rect x="62" y="38" width="26" height="12" rx="3" fill="${d.hi==='cap'?HOT:'#8b949b'}"/>`}${d.flow===2?`<path d="M75 6v44" stroke="#c8506b" stroke-width="6" class="flow"/>`:''}
+  <rect x="136" y="96" width="34" height="50" rx="4" fill="#2b3238" stroke="${d.hi==='resv'?HOT:LINE}" stroke-width="2"/>${T(153,124,'F')}
+  ${[[40,200],[206,200],[280,200]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="6" fill="${d.hi==='drain'?HOT:'#8b949b'}"/>${d.flow===1?`<path d="M${p[0]} 208v34" stroke="#c8506b" stroke-width="5" class="flow"/>`:''}`).join('')}
+  ${T(75,130,'Radiator')}${T(245,150,'Engine')}${T(153,164,'Reservoir')}${d.run?T(245,120,'2,000 to 2,500 rpm',`style="fill:${HOT}"`):''}</svg><p class="small dim">Not to scale. Dots mark the three drains.</p>`},
+atf(d){const y=200-d.f*150;return`<svg viewBox="0 0 330 270" role="img" aria-label="Transmission cut open, showing the overflow tube in the pan"><path d="M40 60H270L290 110V190H250V210H70V190H40Z" fill="#262c31" stroke="${INK}" stroke-width="2"/><clipPath id="ap"><path d="M41 61H269L289 110V189H249V209H71V189H41Z"/></clipPath><rect x="0" y="${y}" width="330" height="200" fill="#a8432f" opacity=".75" clip-path="url(#ap)" style="transition:y 1s"/>
+  <path d="M154 212V107M166 212V107" stroke="${INK}" stroke-width="2"/>${d.drip?`<path d="M160 107V250" stroke="#d0563d" stroke-width="4" class="flow"/>`:''}<rect x="150" y="210" width="20" height="9" fill="${d.open?'#14181b':HOT}" stroke="${HOT}"/><rect x="274" y="76" width="12" height="18" transform="rotate(-22 280 85)" fill="${d.re?'#14181b':HOT}" stroke="${HOT}"/>
+  <path d="M60 107H262" stroke="${OK}" stroke-dasharray="5 5"/>${T(104,102,'right level',`style="fill:${OK}"`)}${T(160,240,'Overflow plug','dx="62"')}${T(300,64,'Refill plug')}${T(214,130,'Overflow tube')}
+  ${d.temp?T(110,40,d.temp===50?'46 to 56 °C (115 to 130 °F)':'Start under 30 °C (86 °F)',`style="fill:${HOT}"`):''}${d.run?T(258,40,'Engine idling',`style="fill:${HOT}"`):''}</svg><p class="small dim">Cut open and not to scale.</p>`}};
+})();

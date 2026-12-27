@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tundra Explorer: find a bolt</title>
+<link rel="stylesheet" href="app.css"><style>main{max-width:68rem;margin:0 auto;padding:1.4rem 1.2rem 4rem}h1{font-size:1.6rem;margin:0 0 .3rem}input{flex:1;min-width:14rem}.bar{display:flex;gap:.5rem;flex-wrap:wrap;margin:1rem 0;position:sticky;top:0;background:var(--bg);padding:.5rem 0}.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:.55rem .7rem;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:500;font-size:.86rem}td small{display:block;color:var(--dim)}td:nth-child(3){white-space:nowrap}</style><script src="web.js"></script></head><body><main>
+<h1>Find a bolt</h1><p class="dim">Every bolt, nut, screw, clip, clamp and plug in the model. Open a part to see each one numbered on the truck. Counts and positions are estimated unless the part names a source.</p>
+<div class="bar"><input id="q" type="search" placeholder="Part, tool or word, such as bumper, T30 or ground" aria-label="Search"><select id="s" aria-label="System"></select></div><p id="n" class="dim" aria-live="polite"></p>
+<div class="wrap"><table><thead><tr><th>Part</th><th>System</th><th>Fasteners</th><th>Tool</th></tr></thead><tbody id="b"></tbody></table></div></main>
+<script src="torque-data.js"></script><script src="card-data.js"></script><script src="core.js"></script><script>CORE.bar("Find a bolt")</script><script src="fasteners.js"></script><script>FASTENERS.forEach(r=>{const c=CORE.part(r[1],r[2]);if(c)r[5]=CORE.tool(c)});</script><script>
+const $=q=>document.querySelector(q),E=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'),N={bolt:'bolts',nut:'nuts',screw:'screws',clip:'clips',clamp:'clamps',plug:'plugs'},c=o=>Object.keys(o).map(k=>o[k]+' '+(o[k]===1?k:N[k])).join('<br>');
+$('#s').innerHTML='<option value="">All systems</option>'+[...new Map(FASTENERS.map(r=>[r[1],r[0]]))].map(([k,n])=>`<option value="${k}">${E(n)}</option>`).join('');
+function show(){const w=$('#q').value.toLowerCase().split(/\s+/).filter(Boolean),s=$('#s').value,L=FASTENERS.filter(r=>(!s||r[1]===s)&&w.every(x=>(r[0]+' '+r[3]+' '+Object.keys(r[4]).join(' ')+' '+r[5]+' '+r[6].join(' ')).toLowerCase().includes(x)));
+$('#n').textContent=L.length?`${L.reduce((a,r)=>a+Object.values(r[4]).reduce((x,y)=>x+y,0),0)} fasteners on ${L.length} parts`:'Nothing matches. Try a shorter word.';
+$('#b').innerHTML=L.map(r=>`<tr><td><a href="index.html?model=${r[1]}&part=${encodeURIComponent(r[2])}">${E(r[3])}</a>${r[6].length?`<small>${r[6].map(E).join('. ')}</small>`:''}${/^Count from/.test(r[7])?`<small>${E(r[7])}</small>`:''}</td><td>${E(r[0])}</td><td>${c(r[4])}</td><td>${E(r[5])}</td></tr>`).join('')}
+$('#q').oninput=$('#s').onchange=show;show();document.body.dataset.check='OK '+FASTENERS.length;
+</script></body></html>

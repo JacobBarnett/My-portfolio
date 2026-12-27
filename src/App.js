@@ -7,7 +7,6 @@ import RoboTaxi from "./RoboTaxi";
 import AMDS from "./AMDS";
 import Frogger from "./frogger/Frogger";
 import AtlasBench from "./AtlasBench";
-import Tundra from "./Tundra";
 
 function App() {
   return (
@@ -22,7 +21,6 @@ function App() {
         <Route path="/mining" element={<AMDS />} />
         <Route path="/crossing" element={<Frogger />} />
         <Route path="/atlas" element={<AtlasBench />} />
-        <Route path="/tundra" element={<Tundra />} />
       </Routes>
     </BrowserRouter>
   );

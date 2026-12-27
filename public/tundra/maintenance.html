@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tundra maintenance and specs</title>
+<link rel="stylesheet" href="app.css"><style>main{max-width:62rem;margin:0 auto;padding:1.6rem 1.3rem 5rem}h1{font-size:1.6rem;margin:0 0 .2rem}h2{font-size:1.25rem;margin:2.2rem 0 .6rem}p{max-width:70ch}input[type=search]{width:100%;margin-top:1rem}.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;padding:.5rem .9rem .5rem 0;border-bottom:1px solid var(--line)}th{color:var(--dim);font-weight:500}td:last-child,th:last-child{padding-right:0;white-space:nowrap}details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:.8rem 0;font-weight:600}details ol{margin:0 0 .6rem;padding-left:1.5rem;max-width:72ch}li{margin:.3rem 0}#none{display:none;margin-top:1.5rem}</style><script src="web.js"></script></head><body><main>
+<h1>Maintenance and specs</h1>
+<p class="dim">2006 Tundra Access Cab, 4.7 V8 (2UZ-FE), 4WD, automatic. The tables of fluids, specs, bulbs and fuses come from Toyota's 2006 owner's manual, and page links open your copy. The guided repairs do not.</p>
+<input id="q" type="search" placeholder="Search: oil, headlight, radio fuse, tire pressure" aria-label="Search maintenance and specs">
+<p id="none">Nothing matches. Try a shorter word.</p><section id="jobs"><h2>Guided repairs in 3D</h2><p class="dim">Pick a job. The model takes the parts off in order, with the tools and torque for each step. The order is worked out from the model and general practice, so check it against a repair manual.</p><div class="wrap"><table id="jt"></table></div></section><div id="out"></div></main><script src="torque-data.js"></script><script src="card-data.js"></script><script src="core.js"></script><script>CORE.bar("Fluids and specs")</script><script src="jobs.js"></script>
+<script>document.getElementById("jt").innerHTML=(window.JOBLIST||[]).map(([n,k,l])=>`<tr><td>${n}</td><td style="white-space:normal">${l.map(j=>`<a href="index.html?model=${k}&job=${j[0]}">${j[1]}</a>`).join("<br>")}</td></tr>`).join("");
+document.getElementById("q").addEventListener("input",e=>{const q=e.target.value.trim().toLowerCase();let n=0;document.querySelectorAll("#jt tr").forEach(r=>{const h=!q||r.textContent.toLowerCase().includes(q);r.hidden=!h;n+=h});document.getElementById("jobs").hidden=!n})</script>
+<script src="maint-data.js"></script><script>
+const pg=n=>`<a href="../manuals/2006-owners-manual.pdf#page=${n+12}" target="_blank">p. ${n}</a>`;
+const TABLES=window.MAINT,JOBS=window.MAINT_JOBS;
+const strip=s=>String(s).replace(/<[^>]+>/g,' ').toLowerCase();
+function draw(){const q=$q.value.trim().toLowerCase().split(/\s+/).filter(Boolean),ok=s=>q.every(w=>strip(s).includes(w)||(w.endsWith('s')&&strip(s).includes(w.slice(0,-1))));let h='';
+ const j=JOBS.filter(j=>ok(j[0]+' '+j[2].join(' ')+j[3]));if(j.length)h+='<h2>Jobs you can do yourself</h2>'+j.map(j=>`<details><summary>${j[0]}</summary><p class="warn">${j[3]}</p><ol>${j[2].map(s=>`<li>${s}</li>`).join('')}</ol><p class="dim">Owner's manual, ${pg(j[1])}</p></details>`).join('');
+ TABLES.forEach(([t,c,r])=>{const m=r.filter(x=>ok(t+' '+x.slice(0,3).join(' ')));if(m.length)h+=`<h2>${t}</h2><div class="wrap"><table><tr>${c.map(x=>`<th scope="col">${x}</th>`).join('')}</tr>${m.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td>${pg(x[3])}</td></tr>`).join('')}</table></div>`});
+ document.querySelector('#out').innerHTML=h+(q.length?'':'<h2>Service intervals</h2><p>Toyota prints these in a separate booklet. <a href="service.html">See what is due by miles</a>.</p>');document.querySelector('#none').style.display=h?'none':'block'}
+const $q=document.querySelector('#q');$q.oninput=draw;$q.value=new URLSearchParams(location.search).get('q')||'';draw();document.body.dataset.check='OK';
+</script></body></html>

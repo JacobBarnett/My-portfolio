@@ -1,10 +1,6 @@
 {
   "rewrites": [
     {
-      "source": "/tundra",
-      "destination": "/index.html"
-    },
-    {
       "source": "/",
       "destination": "/index.html"
     },
@@ -42,6 +38,11 @@
     }
   ],
   "redirects": [
+    {
+      "source": "/tundra",
+      "destination": "/tundra/index.html",
+      "permanent": false
+    },
     {
       "source": "/asteroids",
       "destination": "/mining",
